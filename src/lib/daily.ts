@@ -1,0 +1,47 @@
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import { leads, savedSearches } from "@/db/schema";
+import { checkSite, type SiteCheck } from "./enrich";
+import { applyEnrichment } from "./leads";
+import { runSearch } from "./search";
+
+export const ENRICH_BATCH = 15;
+
+export type DailyResult = { searches: number; created: number; enriched: number; quotaReached: boolean; errors: string[] };
+
+/** O que roda toda manhã: buscas automáticas ligadas e depois a análise dos sites pendentes. */
+export async function runDaily(
+  db: Db,
+  opts: { apiKey: string | undefined; limit: number; check?: (url: string) => Promise<SiteCheck> },
+): Promise<DailyResult> {
+  const result: DailyResult = { searches: 0, created: 0, enriched: 0, quotaReached: false, errors: [] };
+  const check = opts.check ?? ((url: string) => checkSite(url));
+
+  const active = await db.select().from(savedSearches).where(eq(savedSearches.active, true));
+  for (const s of active) {
+    try {
+      const r = await runSearch(db, s.segment, s, { apiKey: opts.apiKey, limit: opts.limit });
+      if ("error" in r) {
+        result.quotaReached = true;
+        break;
+      }
+      result.searches++;
+      result.created += r.created;
+      await db.update(savedSearches).set({ lastRunAt: sql`now()` }).where(eq(savedSearches.id, s.id));
+    } catch (e) {
+      result.errors.push(`${s.segment}: ${(e as Error).message}`);
+    }
+  }
+
+  const pending = await db
+    .select({ id: leads.id, website: leads.website })
+    .from(leads)
+    .where(and(eq(leads.siteStatus, "pendente"), isNotNull(leads.website)))
+    .orderBy(leads.id)
+    .limit(ENRICH_BATCH);
+  const outcomes = await Promise.allSettled(
+    pending.map(async (l) => applyEnrichment(db, l.id, await check(l.website!))),
+  );
+  result.enriched = outcomes.filter((o) => o.status === "fulfilled").length;
+  return result;
+}
