@@ -1,18 +1,22 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { Lead } from "@/db/schema";
 
 const COLOR: Record<string, string> = { alta: "#e0a800", media: "#1f6f8b", baixa: "#5b6b7f" };
 
+/** Reenquadra o mapa só quando o conjunto de leads ou o lead escolhido muda de verdade. */
 function Fit({ points, selected }: { points: [number, number][]; selected: [number, number] | null }) {
   const map = useMap();
+  const pointsKey = points.map((p) => p.join(",")).join("|");
+  const selectedKey = selected?.join(",") ?? "";
   useEffect(() => {
     if (selected) map.setView(selected, 16);
     else if (points.length) map.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
-  }, [map, points, selected]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, pointsKey, selectedKey]);
   return null;
 }
 
@@ -25,8 +29,8 @@ export default function LeadMap({
   selectedId: number | null;
   onSelect: (id: number) => void;
 }) {
-  const withPos = leads.filter((l) => l.lat !== null && l.lng !== null);
-  const points = withPos.map((l) => [l.lat!, l.lng!] as [number, number]);
+  const withPos = useMemo(() => leads.filter((l) => l.lat !== null && l.lng !== null), [leads]);
+  const points = useMemo(() => withPos.map((l) => [l.lat!, l.lng!] as [number, number]), [withPos]);
   const sel = withPos.find((l) => l.id === selectedId);
   return (
     <MapContainer center={[-12.97, -38.5]} zoom={12} className="h-full w-full" scrollWheelZoom>

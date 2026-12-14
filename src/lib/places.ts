@@ -59,7 +59,8 @@ export function mapPlace(g: GooglePlace, area: Area): PlaceResult {
     address: g.formattedAddress ?? null,
     lat: g.location?.latitude ?? null,
     lng: g.location?.longitude ?? null,
-    phone: g.nationalPhoneNumber ?? g.internationalPhoneNumber ?? null,
+    // O formato internacional traz o código do país, o que permite ligar também para fora do Brasil.
+    phone: g.internationalPhoneNumber ?? g.nationalPhoneNumber ?? null,
     website: g.websiteUri ?? null,
     googleMapsUri: g.googleMapsUri ?? null,
     rating: g.rating ?? null,
