@@ -6,7 +6,7 @@ O Juan vende sites e sistemas para pequenos negócios de Salvador (autoescolas, 
 
 ## Objetivos
 
-- Buscar negócios por segmento + bairro (Salvador, BA), tanto sob demanda quanto em buscas salvas que rodam sozinhas uma vez por dia.
+- Buscar negócios por segmento + área (País → Estado → Cidade → Bairro), tanto sob demanda quanto em buscas salvas que rodam sozinhas uma vez por dia.
 - Para cada negócio, mostrar: nome, segmento, nota e número de avaliações no Google, endereço com bairro e uma prioridade.
 - Mostrar botões que levam direto a cada contato encontrado: WhatsApp, Ligar, E-mail, Instagram, Site, Abrir no Maps e Como chegar. O botão só aparece quando o contato existe.
 - Ter um mapa com um pino para cada lead.
@@ -39,8 +39,15 @@ O Juan vende sites e sistemas para pequenos negócios de Salvador (autoescolas, 
 
 ## Como funciona
 
+### Área da busca (pedido do Juan em 14/12)
+A busca não fica presa a Salvador. O usuário escolhe a área em níveis, do mais amplo para o mais específico: **País → Estado → Cidade → Bairro**. Cada nível é opcional a partir do país, e a busca usa o nível mais específico preenchido. Isso cobre todos os casos pedidos: um bairro de Salvador, Salvador inteira, uma cidade da Bahia, a Bahia inteira, outro estado, o Brasil inteiro e outros países.
+- O padrão é Brasil → BA → Salvador.
+- Para o Brasil, estados e cidades vêm da API pública do IBGE, chamada pelo servidor e guardada em cache. Os bairros têm sugestões para Salvador e aceitam texto livre.
+- Para outros países, o país vem de uma lista e estado/cidade/bairro são texto livre.
+- Limite honesto: o Google devolve no máximo 60 resultados por consulta. Em área grande (estado, país), a tela avisa que o resultado é uma amostra e sugere salvar buscas por cidade.
+
 ### Busca
-A Places API (New) Text Search é chamada com a consulta `"<segmento> em <bairro>, Salvador - BA"` e uma field mask com: id, displayName, formattedAddress, addressComponents, location, nationalPhoneNumber, internationalPhoneNumber, websiteUri, rating, userRatingCount, googleMapsUri, primaryTypeDisplayName e businessStatus. O sistema segue até 3 páginas (60 resultados) e ignora negócios fechados permanentemente. Cada negócio é gravado (upsert) pelo id do Google. Os que já existiam não voltam como novos.
+A Places API (New) Text Search é chamada com a consulta `"<segmento> em <área>"`, onde a área é montada do específico para o amplo (por exemplo, `"oficina mecânica em Itapuã, Salvador, BA, Brasil"` ou `"oficina mecânica em Bahia, Brasil"`) e uma field mask com: id, displayName, formattedAddress, addressComponents, location, nationalPhoneNumber, internationalPhoneNumber, websiteUri, rating, userRatingCount, googleMapsUri, primaryTypeDisplayName e businessStatus. O sistema segue até 3 páginas (60 resultados) e ignora negócios fechados permanentemente. Cada negócio é gravado (upsert) pelo id do Google. Os que já existiam não voltam como novos.
 
 ### Enriquecimento
 Quando o negócio tem site, o servidor busca a página inicial (com limite de 8 s) e registra:
@@ -72,7 +79,7 @@ Faixas: Alta ≥ 60, Média 35–59, Baixa < 35.
 - **Login:** senha única, definida em uma variável de ambiente.
 - **Leads:** barra de busca (segmento + bairro) e filtros (status, prioridade, segmento, bairro). Cartões ordenados por prioridade e, ao lado, um mapa com os pinos (Leaflet + OpenStreetMap). No celular, o mapa vira uma aba.
 - **Cartão:** o que já foi descrito acima, mais o status (seletor) e as anotações (salvas automaticamente).
-- **Buscas salvas:** lista de pares segmento + bairro, que podem ser ligados ou desligados.
+- **Buscas salvas:** lista de pares segmento + área, que podem ser ligados ou desligados.
 - Identidade: nome "Finding" com o ícone de lupa.
 
 ### Execução agendada
