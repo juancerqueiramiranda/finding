@@ -76,7 +76,7 @@ A nota começa em 0 e soma assim:
 Faixas: Alta ≥ 60, Média 35–59, Baixa < 35.
 
 ### Telas
-- **Login:** senha única, definida em uma variável de ambiente.
+- **Sem login** (decisão do Juan em 14/12): o sistema é só dele, então não pede senha. Quem tiver o link acessa.
 - **Leads:** barra de busca (segmento + bairro) e filtros (status, prioridade, segmento, bairro). Cartões ordenados por prioridade e, ao lado, um mapa com os pinos (Leaflet + OpenStreetMap). No celular, o mapa vira uma aba.
 - **Cartão:** o que já foi descrito acima, mais o status (seletor) e as anotações (salvas automaticamente).
 - **Buscas salvas:** lista de pares segmento + área, que podem ser ligados ou desligados.
@@ -89,8 +89,7 @@ A Vercel chama `/api/cron` uma vez por dia, protegida pelo `CRON_SECRET`. A rota
 
 - Next.js (App Router) + TypeScript + Tailwind, com deploy na Vercel.
 - Postgres (Neon) com Drizzle ORM.
-- Sessão por cookie assinado (jose). A senha fica em `APP_PASSWORD`.
-- Variáveis de ambiente: `DATABASE_URL`, `GOOGLE_PLACES_API_KEY`, `APP_PASSWORD`, `SESSION_SECRET`, `CRON_SECRET`.
+- Variáveis de ambiente: `DATABASE_URL`, `GOOGLE_PLACES_API_KEY`, `CRON_SECRET`.
 - Testes com Vitest para a lógica pura: prioridade, telefones/WhatsApp, extração de contatos do HTML e montagem dos links.
 - Sem a chave do Google, o sistema funciona em modo de demonstração, com dados de exemplo claramente marcados, para dar para testar a interface antes de a chave existir.
 

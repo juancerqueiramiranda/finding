@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo } from "react";
-import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { Lead } from "@/db/schema";
 
 const COLOR: Record<string, string> = { alta: "#e0a800", media: "#1f6f8b", baixa: "#5b6b7f" };
@@ -35,8 +35,8 @@ export default function LeadMap({
   return (
     <MapContainer center={[-12.97, -38.5]} zoom={12} className="h-full w-full" scrollWheelZoom>
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
       />
       <Fit points={points} selected={sel ? [sel.lat!, sel.lng!] : null} />
       {withPos.map((l) => (
@@ -47,7 +47,14 @@ export default function LeadMap({
           pathOptions={{ color: "#13294b", weight: 2, fillColor: COLOR[l.band] ?? "#5b6b7f", fillOpacity: 0.95 }}
           eventHandlers={{ click: () => onSelect(l.id) }}
         >
-          <Tooltip>{l.name}</Tooltip>
+          <Tooltip direction="top" offset={[0, -6]}>
+            {l.name}
+          </Tooltip>
+          <Popup>
+            <strong>{l.name}</strong>
+            <br />
+            {[l.neighborhood, l.city].filter(Boolean).join(", ")}
+          </Popup>
         </CircleMarker>
       ))}
     </MapContainer>

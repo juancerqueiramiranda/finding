@@ -13,7 +13,6 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "drizzle-orm": "^0.45.4",
-    "jose": "^6.3.1",
     "leaflet": "^1.9.4",
     "next": "15.5.29",
     "postgres": "^4.3.0",

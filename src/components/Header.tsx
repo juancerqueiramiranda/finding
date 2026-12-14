@@ -1,40 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Logo } from "./Logo";
 
 const NAV = [
-  { href: "/", label: "Leads" },
-  { href: "/buscas", label: "Buscas automáticas" },
+  { href: "/", label: "Leads", short: "Leads" },
+  { href: "/buscas", label: "Buscas automáticas", short: "Automáticas" },
 ];
 
 export function Header() {
   const path = usePathname();
-  const router = useRouter();
-  async function sair() {
-    await fetch("/api/logout", { method: "POST" });
-    router.push("/login");
-  }
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 bg-tinta px-4 py-3 text-white sm:px-6">
+    <header className="sticky top-0 z-[1000] flex items-center justify-between gap-3 bg-tinta/95 px-4 py-3 text-white backdrop-blur sm:px-6">
       <Link href="/" aria-label="Finding, início">
         <Logo />
       </Link>
-      <nav className="flex items-center gap-1 text-sm">
+      <nav className="flex items-center gap-1 rounded-full bg-white/10 p-1 text-sm">
         {NAV.map((n) => (
           <Link
             key={n.href}
             href={n.href}
             aria-current={path === n.href ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 ${path === n.href ? "bg-white/15 font-bold" : "hover:bg-white/10"}`}
+            className={`rounded-full px-3 py-1.5 whitespace-nowrap sm:px-4 transition-colors ${
+              path === n.href ? "bg-lente font-bold text-tinta" : "text-white/85 hover:text-white"
+            }`}
           >
-            {n.label}
+            <span className="sm:hidden">{n.short}</span>
+            <span className="hidden sm:inline">{n.label}</span>
           </Link>
         ))}
-        <button onClick={sair} className="rounded-md px-3 py-1.5 text-white/80 hover:bg-white/10">
-          Sair
-        </button>
       </nav>
     </header>
   );

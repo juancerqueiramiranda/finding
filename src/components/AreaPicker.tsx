@@ -6,7 +6,7 @@ import { countryList, SALVADOR_BAIRROS } from "@/lib/places-data";
 
 type Uf = { sigla: string; nome: string };
 
-const field = "w-full rounded-md border border-brisa bg-white px-3 py-2 text-tinta";
+const field = "w-full rounded-lg border border-brisa bg-white px-3 py-2 text-tinta disabled:bg-papel disabled:text-pedra";
 const label = "mb-1 block text-sm font-bold text-pedra";
 
 export function AreaPicker({ value, onChange }: { value: Area; onChange: (a: Area) => void }) {

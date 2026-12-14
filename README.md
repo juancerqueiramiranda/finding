@@ -1,6 +1,6 @@
 # Finding
 
-Ferramenta pessoal de prospecção. O Finding encontra negócios por segmento e área (país, estado, cidade ou bairro), vê se eles têm site e se o site funciona, junta todos os contatos (WhatsApp, telefone, e-mail, Instagram, site) e a localização, e ordena tudo pela chance de o negócio precisar de um site.
+Ferramenta pessoal de prospecção, de uso de uma pessoa só (não tem login: quem tiver o link acessa). O Finding encontra negócios por segmento e área (país, estado, cidade ou bairro), vê se eles têm site e se o site funciona, junta todos os contatos (WhatsApp, telefone, e-mail, Instagram, site) e a localização, e ordena tudo pela chance de o negócio precisar de um site.
 
 ## O que ele faz
 
@@ -23,8 +23,6 @@ Next.js 15 (App Router) + TypeScript + Tailwind, Postgres com Drizzle ORM, Leafl
 | Variável | Para quê |
 | --- | --- |
 | `DATABASE_URL` | Endereço do Postgres (Neon pela Vercel, por exemplo) |
-| `APP_PASSWORD` | Senha para entrar no Finding |
-| `SESSION_SECRET` | Texto aleatório longo, usado para assinar o login |
 | `CRON_SECRET` | Texto aleatório usado pela Vercel para chamar a busca diária |
 | `GOOGLE_PLACES_API_KEY` | Chave da API do Google Places. Sem ela, o Finding fica em modo de exemplo |
 | `MONTHLY_SEARCH_LIMIT` | Opcional. Máximo de chamadas ao Google por mês (padrão: 800) |

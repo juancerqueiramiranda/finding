@@ -14,7 +14,7 @@ const LeadMap = dynamic(() => import("./LeadMap"), {
 
 type Props = { leads: Lead[]; hasKey: boolean; used: number; limit: number };
 
-const select = "rounded-md border border-brisa bg-white px-2 py-1.5 text-sm";
+const select = "rounded-lg border border-brisa bg-white px-2.5 py-2 text-sm";
 
 export function LeadsView({ leads, hasKey, used, limit }: Props) {
   const router = useRouter();
@@ -39,6 +39,12 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
     );
   }, [leads, status, band, segment, text]);
   const hasDemo = leads.some((l) => l.isDemo);
+  const stats = [
+    { label: "leads na lista", value: leads.length },
+    { label: "com prioridade alta", value: leads.filter((l) => l.band === "alta").length },
+    { label: "já contatados", value: leads.filter((l) => l.status !== "novo").length },
+    { label: "fechados", value: leads.filter((l) => l.status === "fechado").length },
+  ];
 
   async function search(s: SearchSubmit) {
     setBusy(true);
@@ -70,8 +76,20 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
   }
 
   return (
-    <div className="grid lg:h-[calc(100vh-60px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+    <div className="grid lg:h-[calc(100vh-64px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
       <div className="flex min-h-0 flex-col lg:overflow-y-auto">
+        <section className="bg-tinta px-4 pt-6 pb-5 text-white sm:px-6">
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Quem precisa de um site hoje?</h1>
+          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {stats.map((s) => (
+              <div key={s.label} className="rounded-xl bg-white/8 px-3 py-2">
+                <dt className="text-xs text-white/70">{s.label}</dt>
+                <dd className="font-display text-2xl font-bold">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
         <section className="space-y-3 border-b border-brisa bg-white px-4 py-5 sm:px-6">
           <SearchBar onSubmit={search} busy={busy} />
           {message && (
@@ -138,7 +156,7 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
           ))}
         </div>
 
-        <div className={`space-y-3 px-4 pb-8 sm:px-6 ${tab === "mapa" ? "hidden lg:block" : ""}`}>
+        <div className={`space-y-4 px-4 pb-10 sm:px-6 ${tab === "mapa" ? "hidden lg:block" : ""}`}>
           {leads.length === 0 ? (
             <p className="py-10 text-center text-pedra">
               Nenhum lead ainda. Escolha um segmento e uma área lá em cima e clique em Buscar negócios.

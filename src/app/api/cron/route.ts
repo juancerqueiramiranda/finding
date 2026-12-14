@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { runDaily } from "@/lib/daily";
 import { monthlyLimit } from "@/lib/quota";
-import { checkPassword } from "@/lib/session";
+import { safeEqual } from "@/lib/safe-equal";
 
 export const maxDuration = 60;
 
@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   const auth = req.headers.get("authorization") ?? "";
-  if (!secret || !checkPassword(auth, `Bearer ${secret}`)) {
+  if (!secret || !safeEqual(auth, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
   const r = await runDaily(getDb(), { apiKey: process.env.GOOGLE_PLACES_API_KEY, limit: monthlyLimit() });
