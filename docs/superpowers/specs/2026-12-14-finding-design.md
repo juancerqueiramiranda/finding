@@ -76,7 +76,7 @@ A nota começa em 0 e soma assim:
 Faixas: Alta ≥ 60, Média 35–59, Baixa < 35.
 
 ### Telas
-- **Sem login** (decisão do Juan em 14/12): o sistema é só dele, então não pede senha. Quem tiver o link acessa.
+- **Entrada:** só o logo do Finding e, embaixo, o campo de senha (pedido do Juan em 15/12). A senha fica em `APP_PASSWORD`, e a sessão dura 30 dias.
 - **Leads:** barra de busca (segmento + bairro) e filtros (status, prioridade, segmento, bairro). Cartões ordenados por prioridade e, ao lado, um mapa com os pinos (Leaflet + OpenStreetMap). No celular, o mapa vira uma aba.
 - **Cartão:** o que já foi descrito acima, mais o status (seletor) e as anotações (salvas automaticamente).
 - **Buscas salvas:** lista de pares segmento + área, que podem ser ligados ou desligados.
