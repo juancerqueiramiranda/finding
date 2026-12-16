@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SavedSearch } from "@/db/schema";
 import { areaLabel } from "@/lib/area";
+import { decodeSavedSegments } from "@/lib/validate";
 import { SearchBar, type SearchSubmit } from "./SearchBar";
 
 export function SavedSearchesView({ searches }: { searches: SavedSearch[] }) {
@@ -55,7 +56,7 @@ export function SavedSearchesView({ searches }: { searches: SavedSearch[] }) {
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div>
                   <p className={`font-display text-lg font-bold ${s.active ? "" : "text-pedra line-through"}`}>
-                    {s.segment}
+                    {decodeSavedSegments(s.segment).join(", ") || "Todos os ramos"}
                   </p>
                   <p className="text-sm text-pedra">
                     {areaLabel(s)}

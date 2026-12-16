@@ -5,16 +5,20 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LEAD_STATUSES, type Lead } from "@/db/schema";
 import { LeadCard, STATUS_LABEL } from "./LeadCard";
+import { PinIcon, SearchIcon } from "./icons";
 import { SearchBar, type SearchSubmit } from "./SearchBar";
 
 const LeadMap = dynamic(() => import("./LeadMap"), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center text-pedra">Carregando mapa…</div>,
+  loading: () => <div className="grid h-full place-items-center bg-brisa text-pedra">Carregando mapa…</div>,
 });
 
 type Props = { leads: Lead[]; hasKey: boolean; used: number; limit: number };
 
-const select = "rounded-lg border border-brisa bg-white px-2.5 py-2 text-sm";
+const chipSelect =
+  "shrink-0 appearance-none rounded-full border border-brisa bg-white py-2 pr-8 pl-3.5 text-sm font-bold text-tinta bg-[length:12px] bg-[right_12px_center] bg-no-repeat";
+const chevron =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235b6b7f' stroke-width='2' fill='none'/%3E%3C/svg%3E\")";
 
 export function LeadsView({ leads, hasKey, used, limit }: Props) {
   const router = useRouter();
@@ -22,6 +26,7 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [tab, setTab] = useState<"lista" | "mapa">("lista");
+  const [searchOpen, setSearchOpen] = useState(leads.length === 0);
   const [status, setStatus] = useState("");
   const [band, setBand] = useState("");
   const [segment, setSegment] = useState("");
@@ -40,9 +45,9 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
   }, [leads, status, band, segment, text]);
   const hasDemo = leads.some((l) => l.isDemo);
   const stats = [
-    { label: "leads na lista", value: leads.length },
-    { label: "com prioridade alta", value: leads.filter((l) => l.band === "alta").length },
-    { label: "já contatados", value: leads.filter((l) => l.status !== "novo").length },
+    { label: "leads", value: leads.length },
+    { label: "prioridade alta", value: leads.filter((l) => l.band === "alta").length },
+    { label: "contatados", value: leads.filter((l) => l.status !== "novo").length },
     { label: "fechados", value: leads.filter((l) => l.status === "fechado").length },
   ];
 
@@ -61,11 +66,14 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
       return;
     }
     const novos = data.created === 1 ? "1 negócio novo" : `${data.created} negócios novos`;
+    const ramos = data.segments > 1 ? ` em ${data.segments} ramos` : "";
     setMessage({
-      text: `${novos}${data.existing ? `, ${data.existing} já estavam na lista` : ""}.${
-        data.demo ? " São dados de exemplo, porque a chave do Google ainda não foi configurada." : ""
-      }`,
+      text: `${novos}${ramos}${data.existing ? `, ${data.existing} já estavam na lista` : ""}.${
+        data.quotaReached ? " A cota do mês acabou no meio da busca, então alguns ramos ficaram de fora." : ""
+      }${data.demo ? " São dados de exemplo, porque a chave do Google ainda não foi configurada." : ""}`,
+      error: Boolean(data.quotaReached),
     });
+    if (data.created > 0) setSearchOpen(false);
     router.refresh();
   }
 
@@ -75,29 +83,53 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
     requestAnimationFrame(() => document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   }
 
+  const filtered = Boolean(status || band || segment || text);
+
   return (
-    <div className="grid lg:h-[calc(100vh-64px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] lg:h-[calc(100dvh-64px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
       <div className="flex min-h-0 flex-col lg:overflow-y-auto">
-        <section className="bg-tinta px-4 pt-6 pb-5 text-white sm:px-6">
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Quem precisa de um site hoje?</h1>
-          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <section className="bg-tinta px-4 pt-5 pb-5 text-white sm:px-6 sm:pt-6">
+          <h1 className="font-display text-[1.65rem] leading-tight font-bold tracking-tight sm:text-4xl">
+            Quem precisa de um site hoje?
+          </h1>
+          <dl className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2">
             {stats.map((s) => (
-              <div key={s.label} className="rounded-xl bg-white/8 px-3 py-2">
-                <dt className="text-xs text-white/70">{s.label}</dt>
-                <dd className="font-display text-2xl font-bold">{s.value}</dd>
+              <div key={s.label} className="rounded-xl bg-white/8 px-2 py-2 sm:px-3">
+                <dd className="font-display text-xl font-bold sm:text-2xl">{s.value}</dd>
+                <dt className="text-[11px] leading-tight text-white/70 sm:text-xs">{s.label}</dt>
               </div>
             ))}
           </dl>
         </section>
 
-        <section className="space-y-3 border-b border-brisa bg-white px-4 py-5 sm:px-6">
-          <SearchBar onSubmit={search} busy={busy} />
+        <section className="border-b border-brisa bg-white px-4 py-4 sm:px-6 sm:py-5">
+          {searchOpen ? (
+            <>
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-lg font-bold">Nova busca</h2>
+                {leads.length > 0 && (
+                  <button onClick={() => setSearchOpen(false)} className="text-sm font-bold text-pedra hover:text-tinta">
+                    Fechar
+                  </button>
+                )}
+              </div>
+              <SearchBar onSubmit={search} busy={busy} hasKey={hasKey} />
+            </>
+          ) : (
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="flex w-full items-center gap-3 rounded-xl border-2 border-brisa bg-white px-4 py-3 text-left text-pedra transition-colors hover:border-mar"
+            >
+              <SearchIcon className="h-5 w-5 text-mar" />
+              <span className="font-display text-lg">Nova busca de negócios</span>
+            </button>
+          )}
           {message && (
-            <p role="status" className={`text-sm ${message.error ? "font-bold text-alerta" : "text-tinta"}`}>
+            <p role="status" className={`mt-3 text-sm ${message.error ? "font-bold text-alerta" : "text-tinta"}`}>
               {message.text}
             </p>
           )}
-          <p className="text-xs text-pedra">
+          <p className="mt-2 text-xs text-pedra">
             {hasKey
               ? `Buscas no Google este mês: ${used} de ${limit}.`
               : "Modo de exemplo: a chave do Google ainda não está configurada, então as buscas geram negócios fictícios."}
@@ -110,62 +142,61 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
           </p>
         )}
 
-        <section aria-label="Filtros" className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Filtrar por nome ou bairro"
-            aria-label="Filtrar por nome ou bairro"
-            className={`${select} min-w-40 flex-1`}
-          />
-          <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={select}>
-            <option value="">Todos os status</option>
-            {LEAD_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Prioridade" value={band} onChange={(e) => setBand(e.target.value)} className={select}>
-            <option value="">Toda prioridade</option>
-            <option value="alta">Alta</option>
-            <option value="media">Média</option>
-            <option value="baixa">Baixa</option>
-          </select>
-          {segments.length > 1 && (
-            <select aria-label="Segmento" value={segment} onChange={(e) => setSegment(e.target.value)} className={select}>
-              <option value="">Todos os segmentos</option>
-              {segments.map((s) => (
-                <option key={s}>{s}</option>
+        <section aria-label="Filtros" className="sticky top-[60px] z-[600] bg-papel/95 py-3 backdrop-blur lg:static lg:bg-transparent">
+          <div className="flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:px-6 lg:flex-wrap lg:overflow-visible">
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Filtrar por nome ou bairro"
+              aria-label="Filtrar por nome ou bairro"
+              className="w-48 shrink-0 rounded-full border border-brisa bg-white px-4 py-2 text-sm lg:flex-1"
+            />
+            <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={chipSelect} style={{ backgroundImage: chevron }}>
+              <option value="">Status</option>
+              {LEAD_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
               ))}
             </select>
-          )}
+            <select aria-label="Prioridade" value={band} onChange={(e) => setBand(e.target.value)} className={chipSelect} style={{ backgroundImage: chevron }}>
+              <option value="">Prioridade</option>
+              <option value="alta">Alta</option>
+              <option value="media">Média</option>
+              <option value="baixa">Baixa</option>
+            </select>
+            {segments.length > 1 && (
+              <select aria-label="Ramo" value={segment} onChange={(e) => setSegment(e.target.value)} className={chipSelect} style={{ backgroundImage: chevron }}>
+                <option value="">Ramo</option>
+                {segments.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            )}
+            {filtered && (
+              <button
+                onClick={() => {
+                  setStatus("");
+                  setBand("");
+                  setSegment("");
+                  setText("");
+                }}
+                className="shrink-0 rounded-full px-3 py-2 text-sm font-bold text-mar"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
         </section>
 
-        <div className="flex gap-1 px-4 pb-3 lg:hidden" role="tablist">
-          {(["lista", "mapa"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={`flex-1 rounded-md py-2 text-sm font-bold ${tab === t ? "bg-tinta text-white" : "bg-brisa"}`}
-            >
-              {t === "lista" ? `Lista (${shown.length})` : "Mapa"}
-            </button>
-          ))}
-        </div>
-
-        <div className={`space-y-4 px-4 pb-10 sm:px-6 ${tab === "mapa" ? "hidden lg:block" : ""}`}>
+        <div className="space-y-3 px-3 pb-28 sm:space-y-4 sm:px-6 lg:pb-10">
           {leads.length === 0 ? (
-            <p className="py-10 text-center text-pedra">
-              Nenhum lead ainda. Escolha um segmento e uma área lá em cima e clique em Buscar negócios.
-            </p>
+            <p className="py-10 text-center text-pedra">Nenhum lead ainda. Faça uma busca lá em cima para começar.</p>
           ) : shown.length === 0 ? (
             <p className="py-10 text-center text-pedra">Nenhum lead com esses filtros.</p>
           ) : (
             <>
-              <p className="text-sm text-pedra">
+              <p className="px-1 text-sm text-pedra">
                 {shown.length} {shown.length === 1 ? "lead" : "leads"}, do mais promissor para o menos.
               </p>
               {shown.map((l) => (
@@ -182,9 +213,39 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
         </div>
       </div>
 
-      <div className={`h-[70vh] lg:sticky lg:top-0 lg:h-full ${tab === "lista" ? "hidden lg:block" : ""}`}>
+      {/* No computador o mapa fica fixo ao lado; no celular ocupa a tela inteira quando a aba Mapa está aberta. */}
+      <div
+        className={`${
+          tab === "mapa" ? "fixed inset-x-0 top-[60px] bottom-0 z-[800]" : "pointer-events-none fixed -left-[200vw] h-[60vh] w-screen"
+        } lg:pointer-events-auto lg:sticky lg:top-0 lg:left-auto lg:z-auto lg:h-full lg:w-auto`}
+        aria-hidden={tab !== "mapa" ? true : undefined}
+      >
         <LeadMap leads={shown} selectedId={selectedId} onSelect={selectLead} />
       </div>
+
+      <nav
+        aria-label="Ver como"
+        className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 z-[900] flex -translate-x-1/2 gap-1 rounded-full bg-tinta p-1.5 shadow-[0_8px_24px_rgba(19,41,75,.35)] lg:hidden"
+      >
+        {(["lista", "mapa"] as const).map((t) => (
+          <button
+            key={t}
+            aria-pressed={tab === t}
+            onClick={() => setTab(t)}
+            className={`flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold whitespace-nowrap transition-colors ${
+              tab === t ? "bg-lente text-tinta" : "text-white/85"
+            }`}
+          >
+            {t === "lista" ? (
+              `Lista (${shown.length})`
+            ) : (
+              <>
+                <PinIcon className="h-4 w-4" /> Mapa
+              </>
+            )}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

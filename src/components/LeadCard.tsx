@@ -132,7 +132,7 @@ export function LeadCard({
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
         {links.map((l) => {
           const Icon = CONTACT_ICON[l.kind];
           const wa = l.kind === "whatsapp";
@@ -142,16 +142,16 @@ export function LeadCard({
               href={l.href}
               target={l.href.startsWith("http") ? "_blank" : undefined}
               rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-center text-[11px] leading-tight font-bold transition-colors sm:flex-row sm:gap-1.5 sm:rounded-lg sm:px-3 sm:py-2 sm:text-sm ${
                 wa ? "bg-[#1c7c54] text-white hover:bg-[#145c3e]" : "border border-brisa bg-white text-tinta hover:border-mar hover:text-mar"
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-5 w-5 sm:h-4 sm:w-4" />
               {l.label}
             </a>
           );
         })}
-        {links.length === 0 && <span className="text-sm text-pedra">Nenhum contato encontrado.</span>}
+        {links.length === 0 && <span className="col-span-4 text-sm text-pedra">Nenhum contato encontrado.</span>}
       </div>
 
       <div className="mt-4 grid gap-2 border-t border-papel pt-3 sm:grid-cols-[190px_1fr]">

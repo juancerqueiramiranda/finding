@@ -12,7 +12,7 @@ const NAV = [
 export function Header() {
   const path = usePathname();
   return (
-    <header className="sticky top-0 z-[1000] flex items-center justify-between gap-3 bg-tinta/95 px-4 py-3 text-white backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-[1000] flex h-[60px] items-center justify-between gap-3 bg-tinta px-4 text-white sm:px-6 lg:h-16">
       <Link href="/" aria-label="Finding, início">
         <Logo />
       </Link>
