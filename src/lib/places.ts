@@ -72,6 +72,8 @@ export type SearchOptions = {
   fetchImpl?: typeof fetch;
   /** Chamado antes de cada página; devolve false quando a cota não permite mais chamadas. */
   canCall?: () => Promise<boolean>;
+  /** Máximo de páginas (de 20 resultados) a buscar. Padrão: 3. */
+  maxPages?: number;
 };
 
 /** Busca negócios na Places API (New). Cada página é uma chamada cobrada na cota. */
@@ -87,6 +89,7 @@ export async function searchPlaces(
   const places: PlaceResult[] = [];
   let calls = 0;
   let pageToken: string | undefined;
+  const maxPages = Math.min(Math.max(opts.maxPages ?? MAX_PAGES, 1), MAX_PAGES);
 
   do {
     if (!(await canCall())) break;
@@ -111,7 +114,7 @@ export async function searchPlaces(
       places.push(mapPlace(g, area));
     }
     pageToken = data.nextPageToken;
-  } while (pageToken && calls < MAX_PAGES);
+  } while (pageToken && calls < maxPages);
 
   return { places, calls };
 }

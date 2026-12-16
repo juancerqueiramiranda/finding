@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { leads, savedSearches } from "@/db/schema";
 import { testDb } from "@/test/db";
-import { runDaily } from "./daily";
+import { ALL_SEGMENTS_LABEL, runDaily } from "./daily";
+import { SEGMENTOS } from "./places-data";
 
 describe("runDaily", () => {
   it("roda só as buscas ligadas, marca a data e analisa sites pendentes", async () => {
@@ -49,5 +50,23 @@ describe("runDaily", () => {
     await db.insert(savedSearches).values({ segment: "x", country: "Brasil" });
     const r = await runDaily(db, { apiKey: "K", limit: 0, check: async () => { throw new Error(); } });
     expect(r.quotaReached).toBe(true);
+  });
+});
+
+describe("runDaily com vários ramos", () => {
+  it("busca automática de 'Todos os ramos' roda todos os ramos da lista", async () => {
+    const db = await testDb();
+    await db.insert(savedSearches).values({ segment: ALL_SEGMENTS_LABEL, country: "Brasil", state: "BA", city: "Salvador" });
+    const r = await runDaily(db, { apiKey: undefined, limit: 800, check: async () => ({ siteStatus: "ok", https: true, emails: [], instagram: null, facebook: null }) });
+    expect(r.searches).toBe(1);
+    const segs = new Set((await db.select().from(leads)).map((l) => l.segment));
+    expect(segs.size).toBe(SEGMENTOS.length);
+  });
+  it("busca automática com dois ramos separados por | roda os dois", async () => {
+    const db = await testDb();
+    await db.insert(savedSearches).values({ segment: "padaria|barbearia", country: "Brasil", city: "Salvador", state: "BA" });
+    await runDaily(db, { apiKey: undefined, limit: 800, check: async () => ({ siteStatus: "ok", https: true, emails: [], instagram: null, facebook: null }) });
+    const segs = new Set((await db.select().from(leads)).map((l) => l.segment));
+    expect(segs).toEqual(new Set(["padaria", "barbearia"]));
   });
 });

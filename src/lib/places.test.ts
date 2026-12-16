@@ -99,3 +99,16 @@ describe("searchPlaces", () => {
     expect((await searchPlaces("x", area, "KEY", { fetchImpl: fakeFetch })).places).toEqual([]);
   });
 });
+
+describe("searchPlaces com limite de páginas", () => {
+  it("maxPages 1 faz uma chamada só, mesmo havendo próxima página", async () => {
+    let n = 0;
+    const fakeFetch = (async () => {
+      n++;
+      return new Response(JSON.stringify({ places: [gPlace(`p${n}`)], nextPageToken: "x" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await searchPlaces("x", area, "KEY", { fetchImpl: fakeFetch, maxPages: 1 });
+    expect(r.calls).toBe(1);
+    expect(n).toBe(1);
+  });
+});

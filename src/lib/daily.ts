@@ -3,7 +3,10 @@ import type { Db } from "@/db";
 import { leads, savedSearches } from "@/db/schema";
 import { checkSite, type SiteCheck } from "./enrich";
 import { applyEnrichment } from "./leads";
-import { runSearch } from "./search";
+import { runSearchMany } from "./search";
+import { decodeSavedSegments } from "./validate";
+
+export { ALL_SEGMENTS_LABEL } from "./validate";
 
 export const ENRICH_BATCH = 15;
 
@@ -20,13 +23,18 @@ export async function runDaily(
   const active = await db.select().from(savedSearches).where(eq(savedSearches.active, true));
   for (const s of active) {
     try {
-      const r = await runSearch(db, s.segment, s, { apiKey: opts.apiKey, limit: opts.limit });
-      if ("error" in r) {
+      const r = await runSearchMany(db, decodeSavedSegments(s.segment), s, { apiKey: opts.apiKey, limit: opts.limit });
+      if (r.segments === 0 && r.quotaReached) {
         result.quotaReached = true;
         break;
       }
       result.searches++;
       result.created += r.created;
+      if (r.quotaReached) {
+        result.quotaReached = true;
+        await db.update(savedSearches).set({ lastRunAt: sql`now()` }).where(eq(savedSearches.id, s.id));
+        break;
+      }
       await db.update(savedSearches).set({ lastRunAt: sql`now()` }).where(eq(savedSearches.id, s.id));
     } catch (e) {
       result.errors.push(`${s.segment}: ${(e as Error).message}`);
