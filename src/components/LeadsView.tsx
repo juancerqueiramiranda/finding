@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LEAD_STATUSES, type Lead } from "@/db/schema";
 import { LeadCard, STATUS_LABEL } from "./LeadCard";
 import { PinIcon, SearchIcon } from "./icons";
@@ -27,6 +27,14 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [tab, setTab] = useState<"lista" | "mapa">("lista");
   const [searchOpen, setSearchOpen] = useState(leads.length === 0);
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [status, setStatus] = useState("");
   const [band, setBand] = useState("");
   const [segment, setSegment] = useState("");
@@ -206,15 +214,13 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
         </div>
       </div>
 
-      {/* No computador o mapa fica fixo ao lado; no celular ocupa a tela inteira quando a aba Mapa está aberta. */}
-      <div
-        className={`${
-          tab === "mapa" ? "fixed inset-x-0 top-[60px] bottom-0 z-[800]" : "pointer-events-none fixed -left-[200vw] h-[60vh] w-screen"
-        } lg:pointer-events-auto lg:sticky lg:top-0 lg:left-auto lg:z-auto lg:h-full lg:w-auto`}
-        aria-hidden={tab !== "mapa" ? true : undefined}
-      >
-        <LeadMap leads={shown} selectedId={selectedId} onSelect={selectLead} />
-      </div>
+      {/* No computador o mapa fica fixo ao lado; no celular só é montado quando a aba Mapa abre,
+          já com o tamanho da tela, para o Leaflet nunca nascer escondido. */}
+      {(isDesktop || tab === "mapa") && (
+        <div className="fixed inset-x-0 top-[60px] bottom-0 z-[800] lg:sticky lg:top-0 lg:z-auto lg:h-full">
+          <LeadMap leads={shown} selectedId={selectedId} onSelect={selectLead} />
+        </div>
+      )}
 
       <nav
         aria-label="Ver como"

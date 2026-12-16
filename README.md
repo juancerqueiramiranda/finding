@@ -4,7 +4,7 @@ Ferramenta pessoal de prospecção, de uso de uma pessoa só. A entrada é prote
 
 ## O que ele faz
 
-- **Busca** pelo Google Places, por segmento + área. Cada busca traz até 60 negócios.
+- **Busca** negócios reais por ramo + área. Sem chave, usa o OpenStreetMap (grátis). Com a chave do Google, usa o Google Places, que tem mais negócios e traz nota e avaliações.
 - **Analisa o site** de cada negócio: se abre, se usa https, se funciona no celular e quais e-mails e redes sociais aparecem nele.
 - **Calcula a prioridade**: alta, média ou baixa. Não ter site é o que mais pesa.
 - **Mostra botões de contato** que levam direto ao WhatsApp, à ligação, ao e-mail, ao Instagram, ao site, ao Google Maps e à rota até o local.
@@ -12,7 +12,7 @@ Ferramenta pessoal de prospecção, de uso de uma pessoa só. A entrada é prote
 - **Acompanha cada lead** por status (Novo, Contatado, Respondeu, Proposta enviada, Fechado, Perdido) e anotações.
 - **Busca automática:** toda manhã repete as buscas salvas e analisa os sites que ainda faltam.
 
-Sem a chave do Google, o Finding funciona em modo de exemplo, com negócios fictícios marcados como "[Exemplo]". Assim dá para testar as telas antes de configurar a chave.
+Sem a chave do Google, o Finding busca no OpenStreetMap: os dados são reais, mas nem todo negócio está cadastrado lá, e nem sempre tem telefone ou site.
 
 ## Tecnologias
 
@@ -26,7 +26,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind, Postgres com Drizzle ORM, Leafl
 | `APP_PASSWORD` | Senha para entrar no Finding |
 | `SESSION_SECRET` | Texto aleatório longo, usado para manter você conectado |
 | `CRON_SECRET` | Texto aleatório usado pela Vercel para chamar a busca diária |
-| `GOOGLE_PLACES_API_KEY` | Chave da API do Google Places. Sem ela, o Finding fica em modo de exemplo |
+| `GOOGLE_PLACES_API_KEY` | Chave da API do Google Places. Sem ela, o Finding busca no OpenStreetMap |
 | `MONTHLY_SEARCH_LIMIT` | Opcional. Máximo de chamadas ao Google por mês (padrão: 800) |
 
 Para gerar um segredo: `openssl rand -base64 32`.
