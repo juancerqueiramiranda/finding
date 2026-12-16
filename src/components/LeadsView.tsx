@@ -7,6 +7,8 @@ import { LEAD_STATUSES, type Lead } from "@/db/schema";
 import { LeadCard, STATUS_LABEL } from "./LeadCard";
 import { PinIcon, SearchIcon } from "./icons";
 import { SearchBar, type SearchSubmit } from "./SearchBar";
+import { bboxFromNominatim, buildOverpassQuery, fetchOverpass, geocodeUrl } from "@/lib/osm";
+import { resolveSegments } from "@/lib/segments";
 
 const LeadMap = dynamic(() => import("./LeadMap"), {
   ssr: false,
@@ -58,14 +60,47 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
     { label: "fechados", value: leads.filter((l) => l.status === "fechado").length },
   ];
 
+  /** Sem chave do Google, a busca sai do próprio aparelho direto para o OpenStreetMap: os
+   * servidores dele costumam barrar pedidos vindos da nuvem (Vercel), mas não de um celular. */
+  async function searchFromBrowser(s: SearchSubmit): Promise<Response> {
+    setMessage({ text: "Procurando a área no mapa…" });
+    const geo = await fetch(geocodeUrl(s.area));
+    const bbox = bboxFromNominatim(geo.ok ? await geo.json() : null);
+    setMessage({ text: "Buscando os negócios no OpenStreetMap…" });
+    const elements = await fetchOverpass(buildOverpassQuery(resolveSegments(s.segments), bbox));
+    setMessage({ text: "Salvando os negócios encontrados…" });
+    return fetch("/api/import-osm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...s, elements }),
+    });
+  }
+
   async function search(s: SearchSubmit) {
     setBusy(true);
     setMessage(null);
-    const res = await fetch("/api/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(s),
-    });
+    let res: Response | null = null;
+    if (!hasKey) {
+      try {
+        res = await searchFromBrowser(s);
+      } catch (e) {
+        const msg = (e as Error).message;
+        if (msg.startsWith("Não encontrei")) {
+          setBusy(false);
+          setMessage({ text: msg, error: true });
+          return;
+        }
+        // Se o aparelho não conseguiu, tenta pelo servidor (que testa outros caminhos).
+        setMessage({ text: "Tentando por outro caminho…" });
+      }
+    }
+    if (!res) {
+      res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(s),
+      });
+    }
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {

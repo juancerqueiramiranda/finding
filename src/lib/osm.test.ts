@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOverpassQuery, mapOsmElement, searchOsm, segmentFilters } from "./osm";
+import { buildOverpassQuery, mapOsmElement, OVERPASS_ENDPOINTS, parseOsmElements, searchOsm, segmentFilters } from "./osm";
 
 const area = { country: "Brasil", state: "BA", city: "Salvador", neighborhood: "Itapuã" };
 
@@ -124,5 +124,36 @@ describe("searchOsm", () => {
         ? new Response(JSON.stringify(NOMINATIM), { status: 200 })
         : new Response("busy", { status: 429 })) as unknown as typeof fetch;
     await expect(searchOsm(["padaria"], area, { fetchImpl: f })).rejects.toThrow("OpenStreetMap");
+  });
+});
+
+describe("servidores do Overpass", () => {
+  it("tenta os próximos servidores quando um está ocupado", async () => {
+    const tried: string[] = [];
+    const f = (async (url: string) => {
+      if (String(url).includes("nominatim")) return new Response(JSON.stringify(NOMINATIM), { status: 200 });
+      tried.push(new URL(String(url)).host);
+      return tried.length < 3 ? new Response("busy", { status: 429 }) : new Response(JSON.stringify(OVERPASS), { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await searchOsm(["padaria"], area, { fetchImpl: f });
+    expect(tried).toHaveLength(3);
+    expect(new Set(tried).size).toBe(3);
+    expect(r.map((p) => p.name)).toEqual(["Padaria Pão Quente"]);
+  });
+  it("tem pelo menos 4 servidores", () => {
+    expect(OVERPASS_ENDPOINTS.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("parseOsmElements", () => {
+  it("converte e descarta o que não serve, sem repetir", () => {
+    const els = [...OVERPASS.elements, OVERPASS.elements[0]];
+    expect(parseOsmElements(els, ["padaria", "oficina mecânica"], area).map((p) => p.placeId)).toEqual([
+      "osm-node-111",
+      "osm-way-222",
+    ]);
+  });
+  it("ignora itens malformados", () => {
+    expect(parseOsmElements([null, 3, { type: "node" }, { type: "node", id: 9, lat: 1, lon: 1, tags: "x" }] as unknown[], ["padaria"], area)).toEqual([]);
   });
 });

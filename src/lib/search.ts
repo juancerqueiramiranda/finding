@@ -5,7 +5,6 @@ import { isBroad, type Area } from "./area";
 import { upsertPlaces } from "./leads";
 import { searchOsm } from "./osm";
 import { searchPlaces } from "./places";
-import { SEGMENTOS } from "./places-data";
 import { tryConsume } from "./quota";
 
 export type SearchOutcome = { created: number; existing: number; broad: boolean } | { error: "cota" };
@@ -32,20 +31,8 @@ export async function runSearch(
   return { ...r, broad: isBroad(area) };
 }
 
-export const MAX_SEGMENTS = 20;
-
-/** Lista de ramos a buscar: a informada (limpa e sem repetidos) ou, se vazia, todos os ramos da lista. */
-export function resolveSegments(input: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of input) {
-    const s = raw.trim();
-    if (!s || seen.has(s.toLowerCase())) continue;
-    seen.add(s.toLowerCase());
-    out.push(s);
-  }
-  return out.length ? out.slice(0, MAX_SEGMENTS) : [...SEGMENTOS];
-}
+export { MAX_SEGMENTS, resolveSegments } from "./segments";
+import { resolveSegments } from "./segments";
 
 export type ManyOutcome = {
   created: number;

@@ -7,7 +7,13 @@ import type { PlaceResult } from "./leads";
  */
 
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+/** Servidores públicos do Overpass, tentados em ordem até um responder. */
+export const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
 const USER_AGENT = "Finding/1.0 (+https://github.com/juancerqueiramiranda/finding)";
 export const OSM_LIMIT = 300;
 
@@ -136,45 +142,85 @@ export function mapOsmElement(el: OsmElement, segments: string[], area: Area): O
   };
 }
 
-/** Busca negócios reais de vários ramos de uma vez, numa área, pelo OpenStreetMap. */
+/** Endereço do Nominatim para achar o retângulo de uma área. */
+export function geocodeUrl(area: Area): string {
+  const q = new URLSearchParams({ q: areaQuery(area), format: "jsonv2", limit: "1" });
+  return `${NOMINATIM}?${q.toString()}`;
+}
+
+/** Retângulo [sul, oeste, norte, leste] da área, a partir da resposta do Nominatim. */
+export function bboxFromNominatim(found: unknown): [number, number, number, number] {
+  const bb = Array.isArray(found) ? (found[0] as { boundingbox?: string[] } | undefined)?.boundingbox?.map(Number) : undefined;
+  if (!bb || bb.length !== 4 || bb.some((n) => Number.isNaN(n))) {
+    throw new Error("Não encontrei essa área no mapa. Confira o nome da cidade ou do bairro.");
+  }
+  const [south, north, west, east] = bb;
+  return [south, west, north, east];
+}
+
+export const BUSY_MESSAGE = "Os servidores do OpenStreetMap estão ocupados agora. Tente de novo em alguns minutos.";
+
+/** Manda a consulta ao Overpass, tentando cada servidor até um responder. */
+export async function fetchOverpass(
+  query: string,
+  opts: { fetchImpl?: typeof fetch; headers?: Record<string, string>; log?: (msg: string) => void } = {},
+): Promise<unknown[]> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const log = opts.log ?? (() => {});
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", ...opts.headers },
+        body: `data=${encodeURIComponent(query)}`,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { elements?: unknown[] };
+        return Array.isArray(data.elements) ? data.elements : [];
+      }
+      log(`[overpass] ${new URL(endpoint).host} respondeu ${res.status}`);
+    } catch (e) {
+      log(`[overpass] ${new URL(endpoint).host} falhou: ${(e as Error).message}`);
+    }
+  }
+  throw new Error(BUSY_MESSAGE);
+}
+
+function isElement(v: unknown): v is OsmElement {
+  if (!v || typeof v !== "object") return false;
+  const e = v as Record<string, unknown>;
+  return typeof e.type === "string" && typeof e.id === "number" && (e.tags === undefined || (typeof e.tags === "object" && e.tags !== null));
+}
+
+/** Converte a lista crua do Overpass em leads, descartando itens sem nome, malformados ou repetidos. */
+export function parseOsmElements(elements: unknown[], segments: string[], area: Area): OsmPlace[] {
+  const out: OsmPlace[] = [];
+  const seen = new Set<string>();
+  for (const el of elements) {
+    if (!isElement(el)) continue;
+    const p = mapOsmElement(el, segments, area);
+    if (p && !seen.has(p.placeId)) {
+      seen.add(p.placeId);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/** Busca negócios reais de vários ramos de uma vez, numa área, pelo OpenStreetMap (feito pelo servidor). */
 export async function searchOsm(
   segments: string[],
   area: Area,
   opts: { fetchImpl?: typeof fetch; limit?: number } = {},
 ): Promise<OsmPlace[]> {
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const q = new URLSearchParams({ q: areaQuery(area), format: "jsonv2", limit: "1" });
-  const geo = await fetchImpl(`${NOMINATIM}?${q.toString()}`, { headers: { "User-Agent": USER_AGENT, "Accept-Language": "pt-BR" } });
-  const found = (await geo.json().catch(() => [])) as { boundingbox?: string[] }[];
-  const bb = found[0]?.boundingbox?.map(Number);
-  if (!geo.ok || !bb || bb.length !== 4 || bb.some((n) => Number.isNaN(n))) {
-    throw new Error("Não encontrei essa área no mapa. Confira o nome da cidade ou do bairro.");
-  }
-  const [south, north, west, east] = bb;
-  const query = buildOverpassQuery(segments, [south, west, north, east], opts.limit ?? OSM_LIMIT);
-
-  let data: { elements?: OsmElement[] } | null = null;
-  for (const endpoint of OVERPASS) {
-    try {
-      const res = await fetchImpl(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
-        body: `data=${encodeURIComponent(query)}`,
-      });
-      if (res.ok) {
-        data = await res.json();
-        break;
-      }
-    } catch {
-      // tenta o próximo servidor
-    }
-  }
-  if (!data) throw new Error("O OpenStreetMap está ocupado agora. Tente de novo em alguns minutos.");
-
-  const out: OsmPlace[] = [];
-  for (const el of data.elements ?? []) {
-    const p = mapOsmElement(el, segments, area);
-    if (p) out.push(p);
-  }
-  return out;
+  const geo = await fetchImpl(geocodeUrl(area), { headers: { "User-Agent": USER_AGENT, "Accept-Language": "pt-BR" } });
+  const bbox = bboxFromNominatim(geo.ok ? await geo.json().catch(() => null) : null);
+  const query = buildOverpassQuery(segments, bbox, opts.limit ?? OSM_LIMIT);
+  const elements = await fetchOverpass(query, {
+    fetchImpl,
+    headers: { "User-Agent": USER_AGENT },
+    log: (m) => console.error(m),
+  });
+  return parseOsmElements(elements, segments, area);
 }
