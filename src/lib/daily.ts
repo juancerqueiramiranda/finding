@@ -15,7 +15,7 @@ export type DailyResult = { searches: number; created: number; enriched: number;
 /** O que roda toda manhã: buscas automáticas ligadas e depois a análise dos sites pendentes. */
 export async function runDaily(
   db: Db,
-  opts: { apiKey: string | undefined; limit: number; check?: (url: string) => Promise<SiteCheck> },
+  opts: { apiKey: string | undefined; limit: number; check?: (url: string) => Promise<SiteCheck>; fetchImpl?: typeof fetch },
 ): Promise<DailyResult> {
   const result: DailyResult = { searches: 0, created: 0, enriched: 0, quotaReached: false, errors: [] };
   const check = opts.check ?? ((url: string) => checkSite(url));
@@ -23,7 +23,7 @@ export async function runDaily(
   const active = await db.select().from(savedSearches).where(eq(savedSearches.active, true));
   for (const s of active) {
     try {
-      const r = await runSearchMany(db, decodeSavedSegments(s.segment), s, { apiKey: opts.apiKey, limit: opts.limit });
+      const r = await runSearchMany(db, decodeSavedSegments(s.segment), s, { apiKey: opts.apiKey, limit: opts.limit, fetchImpl: opts.fetchImpl });
       if (r.segments === 0 && r.quotaReached) {
         result.quotaReached = true;
         break;

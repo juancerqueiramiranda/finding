@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { buildOverpassQuery, mapOsmElement, searchOsm, segmentFilters } from "./osm";
+
+const area = { country: "Brasil", state: "BA", city: "Salvador", neighborhood: "Itapuã" };
+
+const NOMINATIM = [
+  {
+    lat: "-12.94",
+    lon: "-38.36",
+    boundingbox: ["-12.96", "-12.92", "-38.39", "-38.33"],
+    display_name: "Itapuã, Salvador, Bahia, Brasil",
+  },
+];
+
+const OVERPASS: { elements: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags: Record<string, string> }[] } = {
+  elements: [
+    {
+      type: "node",
+      id: 111,
+      lat: -12.95,
+      lon: -38.36,
+      tags: {
+        name: "Oficina do Zé",
+        shop: "car_repair",
+        phone: "+55 71 99876-5432",
+        "addr:street": "Rua das Flores",
+        "addr:housenumber": "12",
+        "addr:suburb": "Itapuã",
+        "addr:city": "Salvador",
+      },
+    },
+    {
+      type: "way",
+      id: 222,
+      center: { lat: -12.94, lon: -38.35 },
+      tags: {
+        name: "Padaria Pão Quente",
+        shop: "bakery",
+        "contact:website": "https://paoquente.com.br",
+        "contact:instagram": "https://instagram.com/paoquente",
+        email: "contato@paoquente.com.br",
+      },
+    },
+    { type: "node", id: 333, lat: -12.9, lon: -38.3, tags: { shop: "bakery" } },
+  ],
+};
+
+function fakeFetch(calls: { url: string; init?: RequestInit }[]) {
+  return (async (url: string, init?: RequestInit) => {
+    calls.push({ url: String(url), init });
+    if (String(url).includes("nominatim")) return new Response(JSON.stringify(NOMINATIM), { status: 200 });
+    return new Response(JSON.stringify(OVERPASS), { status: 200 });
+  }) as unknown as typeof fetch;
+}
+
+describe("segmentFilters", () => {
+  it("ramos conhecidos viram tags do OpenStreetMap", () => {
+    expect(segmentFilters("oficina mecânica")).toEqual(['["shop"="car_repair"]']);
+    expect(segmentFilters("padaria")).toEqual(['["shop"="bakery"]']);
+  });
+  it("ramo desconhecido busca pelo nome, só em estabelecimentos", () => {
+    const f = segmentFilters('sorveteria "top"');
+    expect(f.every((x) => x.includes('["name"~"sorveteria \\"top\\"",i]'))).toBe(true);
+  });
+});
+
+describe("buildOverpassQuery", () => {
+  it("junta todos os ramos numa consulta só, dentro do retângulo da área", () => {
+    const q = buildOverpassQuery(["padaria", "oficina mecânica"], [-12.96, -38.39, -12.92, -38.33], 300);
+    expect(q).toContain('nwr["shop"="bakery"]["name"](-12.96,-38.39,-12.92,-38.33);');
+    expect(q).toContain('nwr["shop"="car_repair"]["name"](-12.96,-38.39,-12.92,-38.33);');
+    expect(q).toContain("out center tags 300;");
+  });
+});
+
+describe("mapOsmElement", () => {
+  it("transforma um ponto do OpenStreetMap em lead, com o ramo certo", () => {
+    const p = mapOsmElement(OVERPASS.elements[0], ["padaria", "oficina mecânica"], area);
+    expect(p).toMatchObject({
+      placeId: "osm-node-111",
+      name: "Oficina do Zé",
+      segment: "oficina mecânica",
+      phone: "+55 71 99876-5432",
+      address: "Rua das Flores, 12 - Itapuã, Salvador",
+      neighborhood: "Itapuã",
+      city: "Salvador",
+      lat: -12.95,
+      lng: -38.36,
+      website: null,
+    });
+    expect(p?.googleMapsUri).toBe("https://www.google.com/maps/search/?api=1&query=-12.95%2C-38.36");
+  });
+  it("usa o centro de áreas e pega site, Instagram e e-mail das tags", () => {
+    const p = mapOsmElement(OVERPASS.elements[1], ["padaria"], area);
+    expect(p).toMatchObject({
+      segment: "padaria",
+      lat: -12.94,
+      website: "https://paoquente.com.br",
+      instagram: "https://www.instagram.com/paoquente",
+      emails: ["contato@paoquente.com.br"],
+    });
+  });
+  it("ignora lugares sem nome", () => {
+    expect(mapOsmElement(OVERPASS.elements[2], ["padaria"], area)).toBeNull();
+  });
+});
+
+describe("searchOsm", () => {
+  it("acha a área no Nominatim e busca os negócios no Overpass", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const r = await searchOsm(["padaria", "oficina mecânica"], area, { fetchImpl: fakeFetch(calls) });
+    expect(calls[0].url).toContain("nominatim.openstreetmap.org/search");
+    expect(new URL(calls[0].url).searchParams.get("q")).toBe("Itapuã, Salvador, BA, Brasil");
+    expect(calls[1].url).toContain("overpass");
+    expect(r.map((p) => p.name)).toEqual(["Oficina do Zé", "Padaria Pão Quente"]);
+  });
+  it("área não encontrada vira erro claro", async () => {
+    const f = (async () => new Response("[]", { status: 200 })) as unknown as typeof fetch;
+    await expect(searchOsm(["padaria"], area, { fetchImpl: f })).rejects.toThrow("Não encontrei essa área");
+  });
+  it("falha do Overpass vira erro claro", async () => {
+    const f = (async (url: string) =>
+      String(url).includes("nominatim")
+        ? new Response(JSON.stringify(NOMINATIM), { status: 200 })
+        : new Response("busy", { status: 429 })) as unknown as typeof fetch;
+    await expect(searchOsm(["padaria"], area, { fetchImpl: f })).rejects.toThrow("OpenStreetMap");
+  });
+});

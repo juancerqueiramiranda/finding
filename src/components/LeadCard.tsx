@@ -17,7 +17,7 @@ export const STATUS_LABEL: Record<LeadStatus, string> = {
 
 const SITE: Record<string, { label: string; tone: string }> = {
   pendente: { label: "Site ainda não analisado", tone: "bg-papel text-pedra" },
-  sem_site: { label: "Sem site", tone: "bg-alerta/10 text-alerta" },
+  sem_site: { label: "Nenhum site encontrado", tone: "bg-alerta/10 text-alerta" },
   quebrado: { label: "Site fora do ar", tone: "bg-alerta/10 text-alerta" },
   nao_mobile: { label: "Site não funciona no celular", tone: "bg-[#fff4d6] text-[#8a6500]" },
   ok: { label: "Site funcionando", tone: "bg-[#e3f3ea] text-[#1c7c54]" },

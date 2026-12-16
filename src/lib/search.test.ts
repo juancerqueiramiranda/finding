@@ -12,15 +12,7 @@ const okFetch = (async () =>
     { status: 200 },
   )) as unknown as typeof fetch;
 
-describe("runSearch", () => {
-  it("sem chave do Google usa dados de exemplo marcados", async () => {
-    const db = await testDb();
-    const r = await runSearch(db, "oficina", area, { apiKey: undefined, limit: 800 });
-    expect(r).toEqual({ created: 5, existing: 0, demo: true, broad: false });
-    const rows = await db.select().from(leads);
-    expect(rows.every((l) => l.isDemo && l.name.startsWith("[Exemplo]"))).toBe(true);
-  });
-
+describe("runSearch (Google)", () => {
   it("com cota esgotada recusa sem chamar o Google", async () => {
     const db = await testDb();
     await tryConsume(db, 3, 3);
@@ -33,12 +25,11 @@ describe("runSearch", () => {
     expect(called).toBe(false);
   });
 
-  it("busca real apaga os dados de exemplo e grava os reais", async () => {
+  it("apaga dados de exemplo antigos e grava os reais", async () => {
     const db = await testDb();
-    await runSearch(db, "oficina", area, { apiKey: undefined, limit: 800 });
+    await db.insert(leads).values({ placeId: "demo-1", name: "[Exemplo] x", segment: "x", isDemo: true });
     const r = await runSearch(db, "oficina", { country: "Brasil", state: "BA" }, { apiKey: "K", limit: 800, fetchImpl: okFetch });
-    expect(r).toEqual({ created: 1, existing: 0, demo: false, broad: true });
-    const rows = await db.select().from(leads);
-    expect(rows.map((l) => l.name)).toEqual(["Real"]);
+    expect(r).toEqual({ created: 1, existing: 0, broad: true });
+    expect((await db.select().from(leads)).map((l) => l.name)).toEqual(["Real"]);
   });
 });

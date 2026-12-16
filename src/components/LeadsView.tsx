@@ -43,7 +43,6 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
         (!q || `${l.name} ${l.neighborhood ?? ""} ${l.city ?? ""}`.toLowerCase().includes(q)),
     );
   }, [leads, status, band, segment, text]);
-  const hasDemo = leads.some((l) => l.isDemo);
   const stats = [
     { label: "leads", value: leads.length },
     { label: "prioridade alta", value: leads.filter((l) => l.band === "alta").length },
@@ -70,7 +69,7 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
     setMessage({
       text: `${novos}${ramos}${data.existing ? `, ${data.existing} já estavam na lista` : ""}.${
         data.quotaReached ? " A cota do mês acabou no meio da busca, então alguns ramos ficaram de fora." : ""
-      }${data.demo ? " São dados de exemplo, porque a chave do Google ainda não foi configurada." : ""}`,
+      }${data.source === "osm" && data.created + data.existing === 0 ? " O OpenStreetMap não tem negócios desses ramos cadastrados nessa área. Tente uma área maior ou outros ramos." : ""}`,
       error: Boolean(data.quotaReached),
     });
     if (data.created > 0) setSearchOpen(false);
@@ -132,15 +131,9 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
           <p className="mt-2 text-xs text-pedra">
             {hasKey
               ? `Buscas no Google este mês: ${used} de ${limit}.`
-              : "Modo de exemplo: a chave do Google ainda não está configurada, então as buscas geram negócios fictícios."}
+              : "Buscando no OpenStreetMap (grátis). Com a chave do Google configurada, as buscas passam a usar o Google, que tem mais negócios cadastrados."}
           </p>
         </section>
-
-        {hasDemo && (
-          <p className="bg-lente px-4 py-2 text-sm font-bold sm:px-6">
-            Você está vendo dados de exemplo. Eles somem na primeira busca real.
-          </p>
-        )}
 
         <section aria-label="Filtros" className="sticky top-[60px] z-[600] bg-papel/95 py-3 backdrop-blur lg:static lg:bg-transparent">
           <div className="flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:px-6 lg:flex-wrap lg:overflow-visible">

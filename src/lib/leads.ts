@@ -21,6 +21,10 @@ export type PlaceResult = {
   googleMapsUri: string | null;
   rating: number | null;
   ratingCount: number | null;
+  /** Ramo deste negócio, quando a fonte já sabe (OpenStreetMap). Senão vale o ramo da busca. */
+  segment?: string;
+  emails?: string[];
+  instagram?: string | null;
 };
 
 function hasMobile(phone: string | null): boolean {
@@ -76,7 +80,17 @@ export async function upsertPlaces(
     });
     await db
       .insert(leads)
-      .values({ placeId: p.placeId, segment: opts.segment, isDemo: opts.isDemo ?? false, siteStatus, score, band, ...google })
+      .values({
+        placeId: p.placeId,
+        segment: p.segment ?? opts.segment,
+        isDemo: opts.isDemo ?? false,
+        siteStatus,
+        score,
+        band,
+        emails: p.emails ?? [],
+        instagram: p.instagram ?? null,
+        ...google,
+      })
       .onConflictDoNothing();
   }
   return { created: unique.length - known.size, existing: known.size };
