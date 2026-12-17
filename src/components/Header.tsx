@@ -23,7 +23,9 @@ export function Header() {
             href={n.href}
             aria-current={path === n.href ? "page" : undefined}
             className={`rounded-full px-3 py-1.5 whitespace-nowrap sm:px-4 transition-colors ${
-              path === n.href ? "bg-lente font-bold text-tinta" : "text-white/85 hover:text-white"
+              path === n.href
+                ? "bg-lente font-bold text-tinta"
+                : "text-white/85 hover:text-white"
             }`}
           >
             <span className="sm:hidden">{n.short}</span>

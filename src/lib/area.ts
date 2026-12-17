@@ -32,3 +32,18 @@ export function isBroad(a: Area): boolean {
 }
 
 export const DEFAULT_AREA: Area = { country: "Brasil", state: "BA", city: "Salvador", neighborhood: "" };
+
+export const UF_NAMES: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal",
+  ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul",
+  MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí",
+  RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+
+/** Texto da área para o serviço de mapas: no Brasil, a sigla do estado vira o nome completo. */
+export function geocodeQuery(a: Area): string {
+  const uf = clean(a.state).toUpperCase();
+  const state = a.country === "Brasil" && UF_NAMES[uf] ? UF_NAMES[uf] : a.state;
+  return areaQuery({ ...a, state });
+}

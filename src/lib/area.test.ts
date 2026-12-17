@@ -28,3 +28,17 @@ describe("área da busca", () => {
     expect(areaLabel({ country: "Brasil", state: "BA", city: "Salvador" })).toBe("Salvador, BA, Brasil");
   });
 });
+
+describe("geocodeQuery", () => {
+  it("troca a sigla do estado pelo nome, para o mapa achar a área", async () => {
+    const { geocodeQuery } = await import("./area");
+    expect(geocodeQuery({ country: "Brasil", state: "BA" })).toBe("Bahia, Brasil");
+    expect(geocodeQuery({ country: "Brasil", state: "SP", city: "Campinas" })).toBe("Campinas, São Paulo, Brasil");
+    expect(geocodeQuery({ country: "Brasil", state: "BA", city: "Salvador", neighborhood: "Barra" })).toBe("Barra, Salvador, Bahia, Brasil");
+  });
+  it("fora do Brasil, ou com o nome já escrito, mantém como está", async () => {
+    const { geocodeQuery } = await import("./area");
+    expect(geocodeQuery({ country: "Portugal", state: "Porto", city: "Porto" })).toBe("Porto, Porto, Portugal");
+    expect(geocodeQuery({ country: "Brasil", state: "Bahia" })).toBe("Bahia, Brasil");
+  });
+});

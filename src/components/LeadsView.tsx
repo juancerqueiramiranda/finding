@@ -13,6 +13,7 @@ import {
   geocodeUrl,
 } from "@/lib/osm";
 import { resolveSegments } from "@/lib/segments";
+import { isBroad } from "@/lib/area";
 
 type Props = { leads: Lead[]; hasKey: boolean; used: number; limit: number };
 
@@ -75,7 +76,9 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
     const bbox = bboxFromNominatim(geo.ok ? await geo.json() : null);
     setMessage({ text: "Buscando os negócios no OpenStreetMap…" });
     const elements = await fetchOverpass(
-      buildOverpassQuery(resolveSegments(s.segments), bbox),
+      buildOverpassQuery(resolveSegments(s.segments), bbox, undefined, {
+        broad: isBroad(s.area),
+      }),
     );
     setMessage({ text: "Salvando os negócios encontrados…" });
     return fetch("/api/import-osm", {
@@ -113,7 +116,13 @@ export function LeadsView({ leads, hasKey, used, limit }: Props) {
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
-      setMessage({ text: data.error ?? "A busca falhou.", error: true });
+      const hint = isBroad(s.area)
+        ? " Em um estado ou país inteiro a consulta é bem pesada; se continuar falhando, tente por cidade."
+        : "";
+      setMessage({
+        text: (data.error ?? "A busca falhou.") + hint,
+        error: true,
+      });
       return;
     }
     const novos =

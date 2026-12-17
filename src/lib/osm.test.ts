@@ -110,7 +110,7 @@ describe("searchOsm", () => {
     const calls: { url: string; init?: RequestInit }[] = [];
     const r = await searchOsm(["padaria", "oficina mecânica"], area, { fetchImpl: fakeFetch(calls) });
     expect(calls[0].url).toContain("nominatim.openstreetmap.org/search");
-    expect(new URL(calls[0].url).searchParams.get("q")).toBe("Itapuã, Salvador, BA, Brasil");
+    expect(new URL(calls[0].url).searchParams.get("q")).toBe("Itapuã, Salvador, Bahia, Brasil");
     expect(calls[1].url).toContain("overpass");
     expect(r.map((p) => p.name)).toEqual(["Oficina do Zé", "Padaria Pão Quente"]);
   });
@@ -155,5 +155,19 @@ describe("parseOsmElements", () => {
   });
   it("ignora itens malformados", () => {
     expect(parseOsmElements([null, 3, { type: "node" }, { type: "node", id: 9, lat: 1, lon: 1, tags: "x" }] as unknown[], ["padaria"], area)).toEqual([]);
+  });
+});
+
+describe("áreas grandes", () => {
+  it("em estado ou país, busca só pontos e dá mais tempo ao servidor", () => {
+    const q = buildOverpassQuery(["padaria"], [-18, -46, -8, -37], 300, { broad: true });
+    expect(q).toContain("[timeout:90]");
+    expect(q).toContain('node["shop"="bakery"]["name"](-18,-46,-8,-37);');
+    expect(q).not.toContain("nwr");
+  });
+  it("usa o nome do estado ao procurar a área", async () => {
+    const calls: { url: string }[] = [];
+    await searchOsm(["padaria"], { country: "Brasil", state: "BA" }, { fetchImpl: fakeFetch(calls) });
+    expect(new URL(calls[0].url).searchParams.get("q")).toBe("Bahia, Brasil");
   });
 });

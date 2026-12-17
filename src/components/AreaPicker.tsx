@@ -6,10 +6,17 @@ import { countryList, SALVADOR_BAIRROS } from "@/lib/places-data";
 
 type Uf = { sigla: string; nome: string };
 
-const field = "w-full rounded-lg border border-brisa bg-white px-3 py-2 text-tinta disabled:bg-papel disabled:text-pedra";
+const field =
+  "w-full rounded-lg border border-brisa bg-white px-3 py-2 text-tinta disabled:bg-papel disabled:text-pedra";
 const label = "mb-1 block text-sm font-bold text-pedra";
 
-export function AreaPicker({ value, onChange }: { value: Area; onChange: (a: Area) => void }) {
+export function AreaPicker({
+  value,
+  onChange,
+}: {
+  value: Area;
+  onChange: (a: Area) => void;
+}) {
   const id = useId();
   const countries = useMemo(() => countryList(), []);
   const isBrasil = value.country === "Brasil";
@@ -40,12 +47,21 @@ export function AreaPicker({ value, onChange }: { value: Area; onChange: (a: Are
     <fieldset className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <legend className="sr-only">Área da busca</legend>
       <div>
-        <label className={label} htmlFor={`${id}-pais`}>País</label>
+        <label className={label} htmlFor={`${id}-pais`}>
+          País
+        </label>
         <select
           id={`${id}-pais`}
           className={field}
           value={value.country}
-          onChange={(e) => onChange({ country: e.target.value, state: "", city: "", neighborhood: "" })}
+          onChange={(e) =>
+            onChange({
+              country: e.target.value,
+              state: "",
+              city: "",
+              neighborhood: "",
+            })
+          }
         >
           {countries.map((c) => (
             <option key={c}>{c}</option>
@@ -53,13 +69,17 @@ export function AreaPicker({ value, onChange }: { value: Area; onChange: (a: Are
         </select>
       </div>
       <div>
-        <label className={label} htmlFor={`${id}-estado`}>Estado</label>
+        <label className={label} htmlFor={`${id}-estado`}>
+          Estado
+        </label>
         {isBrasil && ufs.length > 0 ? (
           <select
             id={`${id}-estado`}
             className={field}
             value={value.state ?? ""}
-            onChange={(e) => set({ state: e.target.value, city: "", neighborhood: "" })}
+            onChange={(e) =>
+              set({ state: e.target.value, city: "", neighborhood: "" })
+            }
           >
             <option value="">Todos</option>
             {ufs.map((u) => (
@@ -79,14 +99,19 @@ export function AreaPicker({ value, onChange }: { value: Area; onChange: (a: Are
         )}
       </div>
       <div>
-        <label className={label} htmlFor={`${id}-cidade`}>Cidade</label>
+        <label className={label} htmlFor={`${id}-cidade`}>
+          Cidade
+        </label>
         <input
           id={`${id}-cidade`}
           className={field}
           list={`${id}-cidades`}
           value={value.city ?? ""}
-          placeholder="Todas"
+          placeholder={isBrasil && !value.state ? "Escolha o estado" : "Todas"}
           disabled={isBrasil && !value.state}
+          title={
+            isBrasil && !value.state ? "Escolha um estado primeiro" : undefined
+          }
           onChange={(e) => set({ city: e.target.value, neighborhood: "" })}
         />
         <datalist id={`${id}-cidades`}>
@@ -96,13 +121,15 @@ export function AreaPicker({ value, onChange }: { value: Area; onChange: (a: Are
         </datalist>
       </div>
       <div>
-        <label className={label} htmlFor={`${id}-bairro`}>Bairro</label>
+        <label className={label} htmlFor={`${id}-bairro`}>
+          Bairro
+        </label>
         <input
           id={`${id}-bairro`}
           className={field}
           list={`${id}-bairros`}
           value={value.neighborhood ?? ""}
-          placeholder="Todos"
+          placeholder={value.city ? "Todos" : "Escolha a cidade"}
           disabled={!value.city}
           onChange={(e) => set({ neighborhood: e.target.value })}
         />

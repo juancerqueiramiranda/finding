@@ -1,4 +1,4 @@
-import { areaQuery, type Area } from "./area";
+import { geocodeQuery, isBroad, type Area } from "./area";
 import type { PlaceResult } from "./leads";
 
 /**
@@ -58,10 +58,18 @@ export function segmentFilters(segment: string): string[] {
 }
 
 /** Uma consulta só para todos os ramos, dentro do retângulo [sul, oeste, norte, leste]. */
-export function buildOverpassQuery(segments: string[], bbox: [number, number, number, number], limit = OSM_LIMIT): string {
+/** Em estado ou país inteiro, busca só pontos (bem mais leve) e dá mais tempo ao servidor. */
+export function buildOverpassQuery(
+  segments: string[],
+  bbox: [number, number, number, number],
+  limit = OSM_LIMIT,
+  opts: { broad?: boolean } = {},
+): string {
   const box = bbox.join(",");
-  const parts = segments.flatMap((s) => segmentFilters(s).map((f) => `  nwr${f}["name"](${box});`));
-  return `[out:json][timeout:40];\n(\n${[...new Set(parts)].join("\n")}\n);\nout center tags ${limit};`;
+  const kind = opts.broad ? "node" : "nwr";
+  const timeout = opts.broad ? 90 : 40;
+  const parts = segments.flatMap((s) => segmentFilters(s).map((f) => `  ${kind}${f}["name"](${box});`));
+  return `[out:json][timeout:${timeout}];\n(\n${[...new Set(parts)].join("\n")}\n);\nout center tags ${limit};`;
 }
 
 type OsmElement = {
@@ -144,7 +152,7 @@ export function mapOsmElement(el: OsmElement, segments: string[], area: Area): O
 
 /** Endereço do Nominatim para achar o retângulo de uma área. */
 export function geocodeUrl(area: Area): string {
-  const q = new URLSearchParams({ q: areaQuery(area), format: "jsonv2", limit: "1" });
+  const q = new URLSearchParams({ q: geocodeQuery(area), format: "jsonv2", limit: "1" });
   return `${NOMINATIM}?${q.toString()}`;
 }
 
@@ -216,7 +224,7 @@ export async function searchOsm(
   const fetchImpl = opts.fetchImpl ?? fetch;
   const geo = await fetchImpl(geocodeUrl(area), { headers: { "User-Agent": USER_AGENT, "Accept-Language": "pt-BR" } });
   const bbox = bboxFromNominatim(geo.ok ? await geo.json().catch(() => null) : null);
-  const query = buildOverpassQuery(segments, bbox, opts.limit ?? OSM_LIMIT);
+  const query = buildOverpassQuery(segments, bbox, opts.limit ?? OSM_LIMIT, { broad: isBroad(area) });
   const elements = await fetchOverpass(query, {
     fetchImpl,
     headers: { "User-Agent": USER_AGENT },

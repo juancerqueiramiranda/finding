@@ -28,22 +28,34 @@ export function SearchBar({
 
   const extra = selected.filter((s) => !SEGMENTOS.includes(s));
   const chips = [...extra, ...SEGMENTOS];
-  const visible = showAll ? chips : chips.slice(0, Math.max(VISIBLE_CHIPS, extra.length + 3));
+  const limit = Math.max(VISIBLE_CHIPS, extra.length + 3);
+  // Os ramos marcados aparecem sempre, mesmo quando estão no fim da lista.
+  const visible = showAll ? chips : chips.filter((c, i) => i < limit || selected.includes(c));
   const all = selected.length === 0;
   const count = all ? SEGMENTOS.length : selected.length;
 
   function toggle(s: string) {
-    setSelected((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+    setSelected((cur) =>
+      cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s],
+    );
   }
 
   function addCustom() {
     const v = custom.trim();
-    if (v && !selected.some((s) => s.toLowerCase() === v.toLowerCase())) setSelected((cur) => [...cur, v]);
+    if (v && !selected.some((s) => s.toLowerCase() === v.toLowerCase()))
+      setSelected((cur) => [...cur, v]);
     setCustom("");
   }
 
   const label =
-    submitLabel ?? (busy ? "Buscando…" : all ? "Buscar em todos os ramos" : count === 1 ? `Buscar ${selected[0]}` : `Buscar ${count} ramos`);
+    submitLabel ??
+    (busy
+      ? "Buscando…"
+      : all
+        ? "Buscar em todos os ramos"
+        : count === 1
+          ? `Buscar ${selected[0]}`
+          : `Buscar ${count} ramos`);
 
   return (
     <form
@@ -58,7 +70,9 @@ export function SearchBar({
       }}
     >
       <fieldset>
-        <legend className="mb-2 text-sm font-bold text-pedra">Quais ramos?</legend>
+        <legend className="mb-2 text-sm font-bold text-pedra">
+          Quais ramos?
+        </legend>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -79,7 +93,9 @@ export function SearchBar({
                 onClick={() => toggle(s)}
                 aria-pressed={on}
                 className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-                  on ? "bg-mar font-bold text-white" : "bg-papel text-tinta hover:bg-brisa"
+                  on
+                    ? "bg-mar font-bold text-white"
+                    : "bg-papel text-tinta hover:bg-brisa"
                 }`}
               >
                 {s}
@@ -87,7 +103,11 @@ export function SearchBar({
             );
           })}
           {chips.length > visible.length && (
-            <button type="button" onClick={() => setShowAll(true)} className="px-2 py-1.5 text-sm font-bold text-mar underline">
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="px-2 py-1.5 text-sm font-bold text-mar underline"
+            >
               mais {chips.length - visible.length}
             </button>
           )}
@@ -111,12 +131,17 @@ export function SearchBar({
         </div>
       </fieldset>
 
-      <AreaPicker value={area} onChange={setArea} />
+      <div>
+        <p className="mb-2 text-sm font-bold text-pedra">
+          Onde? Escolha o país e, se quiser, o estado, a cidade e o bairro.
+        </p>
+        <AreaPicker value={area} onChange={setArea} />
+      </div>
 
       {isBroad(area) && (
         <p className="rounded-lg bg-papel px-3 py-2 text-sm text-pedra">
-          Em estado ou país inteiro, o Google devolve uma amostra dos negócios. Para cobrir tudo, crie buscas automáticas
-          por cidade.
+          Em estado ou país inteiro, o Google devolve uma amostra dos negócios.
+          Para cobrir tudo, crie buscas automáticas por cidade.
         </p>
       )}
 
@@ -130,7 +155,9 @@ export function SearchBar({
         </button>
         {hasKey && !submitLabel && (
           <p className="text-xs text-pedra">
-            {count === 1 ? "Usa até 3 buscas da sua cota." : `Usa até ${count} buscas da sua cota (uma por ramo).`}
+            {count === 1
+              ? "Usa até 3 buscas da sua cota."
+              : `Usa até ${count} buscas da sua cota (uma por ramo).`}
           </p>
         )}
       </div>
