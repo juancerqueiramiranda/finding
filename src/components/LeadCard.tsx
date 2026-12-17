@@ -17,9 +17,15 @@ export const STATUS_LABEL: Record<LeadStatus, string> = {
 
 const SITE: Record<string, { label: string; tone: string }> = {
   pendente: { label: "Site ainda não analisado", tone: "bg-papel text-pedra" },
-  sem_site: { label: "Nenhum site encontrado", tone: "bg-alerta/10 text-alerta" },
+  sem_site: {
+    label: "Nenhum site encontrado",
+    tone: "bg-alerta/10 text-alerta",
+  },
   quebrado: { label: "Site fora do ar", tone: "bg-alerta/10 text-alerta" },
-  nao_mobile: { label: "Site não funciona no celular", tone: "bg-[#fff4d6] text-[#8a6500]" },
+  nao_mobile: {
+    label: "Site não funciona no celular",
+    tone: "bg-[#fff4d6] text-[#8a6500]",
+  },
   ok: { label: "Site funcionando", tone: "bg-[#e3f3ea] text-[#1c7c54]" },
 };
 
@@ -31,23 +37,21 @@ const BAND_STYLE: Record<Band, { avatar: string; pill: string }> = {
 
 function initials(name: string) {
   const clean = name.replace(/^\[Exemplo\]\s*/, "");
-  return clean
-    .split(/\s+/)
-    .filter((w) => w.length > 2)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("") || clean.slice(0, 1).toUpperCase();
+  return (
+    clean
+      .split(/\s+/)
+      .filter((w) => w.length > 2)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase())
+      .join("") || clean.slice(0, 1).toUpperCase()
+  );
 }
 
 export function LeadCard({
   lead,
-  selected,
-  onSelect,
   onChanged,
 }: {
   lead: Lead;
-  selected: boolean;
-  onSelect: () => void;
   onChanged: () => void;
 }) {
   const [status, setStatus] = useState(lead.status as LeadStatus);
@@ -82,9 +86,7 @@ export function LeadCard({
   return (
     <article
       id={`lead-${lead.id}`}
-      className={`rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(19,41,75,.06),0_4px_16px_rgba(19,41,75,.05)] transition-shadow sm:p-5 ${
-        selected ? "ring-2 ring-mar" : ""
-      }`}
+      className={`rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(19,41,75,.06),0_4px_16px_rgba(19,41,75,.05)] transition-shadow sm:p-5`}
     >
       <div className="flex gap-3.5">
         <div
@@ -96,28 +98,48 @@ export function LeadCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <h2 className="font-display text-xl leading-snug font-bold">
-              <button onClick={onSelect} className="text-left hover:text-mar">
-                <span className={band === "alta" ? "grifo" : ""}>{lead.name}</span>
-              </button>
+              <span className={band === "alta" ? "grifo" : ""}>
+                {lead.name}
+              </span>
             </h2>
-            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${BAND_STYLE[band].pill}`}>
+            <span
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${BAND_STYLE[band].pill}`}
+            >
               Prioridade {BAND_LABEL[band].toLowerCase()} · {lead.score}
             </span>
           </div>
           <p className="mt-0.5 text-sm text-pedra">
-            {[lead.primaryType, lead.neighborhood, lead.city].filter(Boolean).join(", ")}
+            {[lead.primaryType, lead.neighborhood, lead.city]
+              .filter(Boolean)
+              .join(", ")}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             {lead.rating !== null && (
               <span className="font-bold">
-                <span className="text-[#e0a800]" aria-hidden="true">★</span>{" "}
-                {lead.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-                <span className="font-normal text-pedra"> ({lead.ratingCount ?? 0} avaliações)</span>
+                <span className="text-[#e0a800]" aria-hidden="true">
+                  ★
+                </span>{" "}
+                {lead.rating.toLocaleString("pt-BR", {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                })}
+                <span className="font-normal text-pedra">
+                  {" "}
+                  ({lead.ratingCount ?? 0} avaliações)
+                </span>
               </span>
             )}
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${site.tone}`}>{site.label}</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${site.tone}`}
+            >
+              {site.label}
+            </span>
             {lead.siteStatus === "pendente" && (
-              <button onClick={analyze} disabled={analyzing} className="text-xs font-bold text-mar underline">
+              <button
+                onClick={analyze}
+                disabled={analyzing}
+                className="text-xs font-bold text-mar underline"
+              >
                 {analyzing ? "analisando…" : "analisar agora"}
               </button>
             )}
@@ -143,7 +165,9 @@ export function LeadCard({
               target={l.href.startsWith("http") ? "_blank" : undefined}
               rel="noopener noreferrer"
               className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-center text-[11px] leading-tight font-bold transition-colors sm:flex-row sm:gap-1.5 sm:rounded-lg sm:px-3 sm:py-2 sm:text-sm ${
-                wa ? "bg-[#1c7c54] text-white hover:bg-[#145c3e]" : "border border-brisa bg-white text-tinta hover:border-mar hover:text-mar"
+                wa
+                  ? "bg-[#1c7c54] text-white hover:bg-[#145c3e]"
+                  : "border border-brisa bg-white text-tinta hover:border-mar hover:text-mar"
               }`}
             >
               <Icon className="h-5 w-5 sm:h-4 sm:w-4" />
@@ -151,7 +175,11 @@ export function LeadCard({
             </a>
           );
         })}
-        {links.length === 0 && <span className="col-span-4 text-sm text-pedra">Nenhum contato encontrado.</span>}
+        {links.length === 0 && (
+          <span className="col-span-4 text-sm text-pedra">
+            Nenhum contato encontrado.
+          </span>
+        )}
       </div>
 
       <div className="mt-4 grid gap-2 border-t border-papel pt-3 sm:grid-cols-[190px_1fr]">

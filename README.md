@@ -8,7 +8,6 @@ Ferramenta pessoal de prospecção, de uso de uma pessoa só. A entrada é prote
 - **Analisa o site** de cada negócio: se abre, se usa https, se funciona no celular e quais e-mails e redes sociais aparecem nele.
 - **Calcula a prioridade**: alta, média ou baixa. Não ter site é o que mais pesa.
 - **Mostra botões de contato** que levam direto ao WhatsApp, à ligação, ao e-mail, ao Instagram, ao site, ao Google Maps e à rota até o local.
-- **Coloca os leads no mapa.**
 - **Acompanha cada lead** por status (Novo, Contatado, Respondeu, Proposta enviada, Fechado, Perdido) e anotações.
 - **Busca automática:** toda manhã repete as buscas salvas e analisa os sites que ainda faltam.
 
@@ -16,7 +15,7 @@ Sem a chave do Google, o Finding busca no OpenStreetMap: os dados são reais, ma
 
 ## Tecnologias
 
-Next.js 15 (App Router) + TypeScript + Tailwind, Postgres com Drizzle ORM, Leaflet + OpenStreetMap no mapa e Vitest nos testes. Hospedagem na Vercel.
+Next.js 15 (App Router) + TypeScript + Tailwind, Postgres com Drizzle ORM, Vitest nos testes. Hospedagem na Vercel.
 
 ## Variáveis de ambiente
 

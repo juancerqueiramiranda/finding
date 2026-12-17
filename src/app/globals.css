@@ -36,9 +36,6 @@ body {
   padding: 0 0.15em;
 }
 
-.leaflet-container {
-  font-family: var(--font-sans);
-}
 
 @media (prefers-reduced-motion: reduce) {
   * {
