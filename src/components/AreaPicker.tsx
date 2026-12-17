@@ -22,6 +22,9 @@ export function AreaPicker({
   const isBrasil = value.country === "Brasil";
   const [ufs, setUfs] = useState<Uf[]>([]);
   const [cities, setCities] = useState<string[]>([]);
+  const [citiesState, setCitiesState] = useState<
+    "idle" | "loading" | "ok" | "error"
+  >("idle");
 
   useEffect(() => {
     if (!isBrasil || ufs.length) return;
@@ -33,11 +36,24 @@ export function AreaPicker({
 
   useEffect(() => {
     setCities([]);
-    if (!isBrasil || !value.state) return;
+    if (!isBrasil || !value.state) {
+      setCitiesState("idle");
+      return;
+    }
+    setCitiesState("loading");
+    let cancelled = false;
     fetch(`/api/areas?state=${encodeURIComponent(value.state)}`)
       .then((r) => r.json())
-      .then((d) => setCities(d.cities ?? []))
-      .catch(() => setCities([]));
+      .then((d) => {
+        if (cancelled) return;
+        const list: string[] = Array.isArray(d.cities) ? d.cities : [];
+        setCities(list);
+        setCitiesState(list.length ? "ok" : "error");
+      })
+      .catch(() => !cancelled && setCitiesState("error"));
+    return () => {
+      cancelled = true;
+    };
   }, [isBrasil, value.state]);
 
   const set = (patch: Partial<Area>) => onChange({ ...value, ...patch });
@@ -102,23 +118,42 @@ export function AreaPicker({
         <label className={label} htmlFor={`${id}-cidade`}>
           Cidade
         </label>
-        <input
-          id={`${id}-cidade`}
-          className={field}
-          list={`${id}-cidades`}
-          value={value.city ?? ""}
-          placeholder={isBrasil && !value.state ? "Escolha o estado" : "Todas"}
-          disabled={isBrasil && !value.state}
-          title={
-            isBrasil && !value.state ? "Escolha um estado primeiro" : undefined
-          }
-          onChange={(e) => set({ city: e.target.value, neighborhood: "" })}
-        />
-        <datalist id={`${id}-cidades`}>
-          {cities.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
+        {isBrasil && citiesState !== "error" ? (
+          <select
+            id={`${id}-cidade`}
+            className={field}
+            value={value.city ?? ""}
+            disabled={!value.state || citiesState === "loading"}
+            title={!value.state ? "Escolha um estado primeiro" : undefined}
+            onChange={(e) => set({ city: e.target.value, neighborhood: "" })}
+          >
+            {!value.state ? (
+              <option value="">Escolha o estado</option>
+            ) : citiesState === "loading" ? (
+              <option value={value.city ?? ""}>Carregando cidades…</option>
+            ) : (
+              <>
+                <option value="">Todas as cidades</option>
+                {value.city && !cities.includes(value.city) && (
+                  <option value={value.city}>{value.city}</option>
+                )}
+                {cities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        ) : (
+          <input
+            id={`${id}-cidade`}
+            className={field}
+            value={value.city ?? ""}
+            placeholder="Todas"
+            onChange={(e) => set({ city: e.target.value, neighborhood: "" })}
+          />
+        )}
       </div>
       <div>
         <label className={label} htmlFor={`${id}-bairro`}>
