@@ -1,9 +1,9 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { leads, savedSearches } from "@/db/schema";
+import { leads, savedSearches, type SavedSearch } from "@/db/schema";
 import { checkSite, type SiteCheck } from "./enrich";
 import { applyEnrichment } from "./leads";
-import { runSearchMany } from "./search";
+import { runSearchMany, type ManyOutcome } from "./search";
 import { decodeSavedSegments } from "./validate";
 
 export { ALL_SEGMENTS_LABEL } from "./validate";
@@ -11,6 +11,22 @@ export { ALL_SEGMENTS_LABEL } from "./validate";
 export const ENRICH_BATCH = 15;
 
 export type DailyResult = { searches: number; created: number; enriched: number; quotaReached: boolean; errors: string[] };
+
+/**
+ * Roda uma busca salva agora e marca a data. Usada pela rotina das 7h e pelo botão "Buscar agora".
+ * Se a cota já tinha acabado antes de começar, não marca a data (nada foi buscado).
+ */
+export async function runSaved(
+  db: Db,
+  s: SavedSearch,
+  opts: { apiKey: string | undefined; limit: number; fetchImpl?: typeof fetch },
+): Promise<ManyOutcome> {
+  const r = await runSearchMany(db, decodeSavedSegments(s.segment), s, opts);
+  if (r.segments > 0 || !r.quotaReached) {
+    await db.update(savedSearches).set({ lastRunAt: sql`now()` }).where(eq(savedSearches.id, s.id));
+  }
+  return r;
+}
 
 /** O que roda toda manhã: buscas automáticas ligadas e depois a análise dos sites pendentes. */
 export async function runDaily(
@@ -23,7 +39,7 @@ export async function runDaily(
   const active = await db.select().from(savedSearches).where(eq(savedSearches.active, true));
   for (const s of active) {
     try {
-      const r = await runSearchMany(db, decodeSavedSegments(s.segment), s, { apiKey: opts.apiKey, limit: opts.limit, fetchImpl: opts.fetchImpl });
+      const r = await runSaved(db, s, opts);
       if (r.segments === 0 && r.quotaReached) {
         result.quotaReached = true;
         break;
@@ -32,10 +48,8 @@ export async function runDaily(
       result.created += r.created;
       if (r.quotaReached) {
         result.quotaReached = true;
-        await db.update(savedSearches).set({ lastRunAt: sql`now()` }).where(eq(savedSearches.id, s.id));
         break;
       }
-      await db.update(savedSearches).set({ lastRunAt: sql`now()` }).where(eq(savedSearches.id, s.id));
     } catch (e) {
       result.errors.push(`${s.segment}: ${(e as Error).message}`);
     }

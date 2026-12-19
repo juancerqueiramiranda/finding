@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { leads, savedSearches } from "@/db/schema";
 import { testDb } from "@/test/db";
 import { osmFetch, SAMPLE } from "@/test/osm-fake";
-import { ALL_SEGMENTS_LABEL, runDaily } from "./daily";
+import { ALL_SEGMENTS_LABEL, runDaily, runSaved } from "./daily";
 
 const ok = async () => ({ siteStatus: "ok" as const, https: true, emails: [], instagram: null, facebook: null });
 
@@ -69,5 +69,23 @@ describe("runDaily", () => {
     await db.insert(savedSearches).values({ segment: "x", country: "Brasil" });
     const r = await runDaily(db, { apiKey: "K", limit: 0, check: ok });
     expect(r.quotaReached).toBe(true);
+  });
+});
+
+describe("runSaved", () => {
+  it("roda uma busca na hora, mesmo pausada, e marca a data", async () => {
+    const db = await testDb();
+    const [s] = await db
+      .insert(savedSearches)
+      .values({ segment: ALL_SEGMENTS_LABEL, country: "Brasil", state: "BA", city: "Salvador", active: false })
+      .returning();
+    const r = await runSaved(db, s, { apiKey: undefined, limit: 800, fetchImpl: osmFetch(SAMPLE) });
+    expect(r.created).toBe(3);
+    const again = await runSaved(db, s, { apiKey: undefined, limit: 800, fetchImpl: osmFetch(SAMPLE) });
+    expect(again.created).toBe(0);
+    expect(again.existing).toBe(3);
+    const [row] = await db.select().from(savedSearches);
+    expect(row.lastRunAt).not.toBeNull();
+    expect(row.active).toBe(false);
   });
 });

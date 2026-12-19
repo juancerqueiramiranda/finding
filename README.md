@@ -9,7 +9,7 @@ Ferramenta pessoal de prospecção, de uso de uma pessoa só. A entrada é prote
 - **Calcula a prioridade**: alta, média ou baixa. Não ter site é o que mais pesa.
 - **Mostra botões de contato** que levam direto ao WhatsApp, à ligação, ao e-mail, ao Instagram, ao site, ao Google Maps e à rota até o local.
 - **Acompanha cada lead** por status (Novo, Contatado, Respondeu, Proposta enviada, Fechado, Perdido) e anotações.
-- **Busca automática:** toda manhã repete as buscas salvas e analisa os sites que ainda faltam.
+- **Busca automática:** toda manhã (7h) repete as buscas salvas e analisa os sites que ainda faltam. O botão "Buscar agora" roda uma busca salva na hora, sem esperar o dia seguinte.
 
 Sem a chave do Google, o Finding busca no OpenStreetMap: os dados são reais, mas nem todo negócio está cadastrado lá, e nem sempre tem telefone ou site.
 

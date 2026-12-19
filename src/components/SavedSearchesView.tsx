@@ -11,6 +11,8 @@ export function SavedSearchesView({ searches }: { searches: SavedSearch[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [running, setRunning] = useState<number | null>(null);
+  const [runMsg, setRunMsg] = useState<{ id: number; text: string; bad?: boolean } | null>(null);
 
   async function add(s: SearchSubmit) {
     setBusy(true);
@@ -34,6 +36,24 @@ export function SavedSearchesView({ searches }: { searches: SavedSearch[] }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active }),
     });
+    router.refresh();
+  }
+
+  async function runNow(id: number) {
+    setRunning(id);
+    setRunMsg(null);
+    const res = await fetch(`/api/saved-searches/${id}`, { method: "POST" });
+    const body = await res.json().catch(() => ({}));
+    setRunning(null);
+    if (!res.ok) {
+      setRunMsg({ id, text: body.error ?? "Não deu para buscar agora.", bad: true });
+    } else {
+      const parts = [
+        body.created === 1 ? "1 lead novo" : `${body.created ?? 0} leads novos`,
+        body.existing ? `${body.existing} já estavam na lista` : null,
+      ].filter(Boolean);
+      setRunMsg({ id, text: `Pronto: ${parts.join(", ")}.` });
+    }
     router.refresh();
   }
 
@@ -78,8 +98,20 @@ export function SavedSearchesView({ searches }: { searches: SavedSearch[] }) {
                     {s.lastRunAt &&
                       ` · última vez em ${new Date(s.lastRunAt).toLocaleDateString("pt-BR")}`}
                   </p>
+                  {runMsg?.id === s.id && (
+                    <p className={`mt-1 text-sm font-bold ${runMsg.bad ? "text-alerta" : ""}`}>
+                      {runMsg.text}
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-2 text-sm">
+                  <button
+                    onClick={() => runNow(s.id)}
+                    disabled={running !== null}
+                    className="rounded-md bg-lente px-3 py-1.5 font-bold disabled:opacity-60"
+                  >
+                    {running === s.id ? "Buscando…" : "Buscar agora"}
+                  </button>
                   <button
                     onClick={() => toggle(s.id, !s.active)}
                     className="rounded-md bg-brisa px-3 py-1.5 font-bold"
