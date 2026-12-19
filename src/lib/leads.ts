@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db";
 import { leads } from "@/db/schema";
 import type { SiteCheck } from "./enrich";
@@ -27,6 +27,8 @@ export type PlaceResult = {
   instagram?: string | null;
 };
 
+const UPSERT_BATCH = 100;
+
 function hasMobile(phone: string | null): boolean {
   return parseBrPhone(phone)?.isMobile ?? false;
 }
@@ -49,8 +51,24 @@ export async function upsertPlaces(
     .where(inArray(leads.placeId, unique.map((p) => p.placeId)));
   const known = new Set(found.map((f) => f.placeId));
 
-  for (const p of unique) {
-    const google = {
+  const rows = unique.map((p) => {
+    const siteStatus: SiteStatus = p.website ? "pendente" : "sem_site";
+    const { score, band } = computePriority({
+      siteStatus,
+      https: null,
+      rating: p.rating,
+      ratingCount: p.ratingCount,
+      hasMobile: hasMobile(p.phone),
+    });
+    return {
+      placeId: p.placeId,
+      segment: p.segment ?? opts.segment,
+      isDemo: opts.isDemo ?? false,
+      siteStatus,
+      score,
+      band,
+      emails: p.emails ?? [],
+      instagram: p.instagram ?? null,
       name: p.name,
       primaryType: p.primaryType,
       neighborhood: p.neighborhood,
@@ -66,32 +84,22 @@ export async function upsertPlaces(
       rating: p.rating,
       ratingCount: p.ratingCount,
     };
-    if (known.has(p.placeId)) {
-      await db.update(leads).set({ ...google, updatedAt: sql`now()` }).where(eq(leads.placeId, p.placeId));
-      continue;
-    }
-    const siteStatus: SiteStatus = p.website ? "pendente" : "sem_site";
-    const { score, band } = computePriority({
-      siteStatus,
-      https: null,
-      rating: p.rating,
-      ratingCount: p.ratingCount,
-      hasMobile: hasMobile(p.phone),
-    });
+  });
+
+  // Grava em lotes, numa instrução por lote: com centenas de negócios, uma ida ao banco
+  // por lead passava do tempo da função. Quem já existia só tem os dados do mapa atualizados.
+  const fromMap = [
+    "name", "primaryType", "neighborhood", "city", "state", "country", "address",
+    "lat", "lng", "phone", "website", "googleMapsUri", "rating", "ratingCount",
+  ] as const;
+  const set = Object.fromEntries(
+    fromMap.map((k) => [k, sql.raw(`excluded.${leads[k].name}`)]),
+  ) as Record<(typeof fromMap)[number], SQL>;
+  for (let i = 0; i < rows.length; i += UPSERT_BATCH) {
     await db
       .insert(leads)
-      .values({
-        placeId: p.placeId,
-        segment: p.segment ?? opts.segment,
-        isDemo: opts.isDemo ?? false,
-        siteStatus,
-        score,
-        band,
-        emails: p.emails ?? [],
-        instagram: p.instagram ?? null,
-        ...google,
-      })
-      .onConflictDoNothing();
+      .values(rows.slice(i, i + UPSERT_BATCH))
+      .onConflictDoUpdate({ target: leads.placeId, set: { ...set, updatedAt: sql`now()` } });
   }
   return { created: unique.length - known.size, existing: known.size };
 }

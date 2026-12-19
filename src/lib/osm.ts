@@ -67,7 +67,7 @@ export function buildOverpassQuery(
 ): string {
   const box = bbox.join(",");
   const kind = opts.broad ? "node" : "nwr";
-  const timeout = opts.broad ? 90 : 40;
+  const timeout = opts.broad ? 90 : 30;
   const parts = segments.flatMap((s) => segmentFilters(s).map((f) => `  ${kind}${f}["name"](${box});`));
   return `[out:json][timeout:${timeout}];\n(\n${[...new Set(parts)].join("\n")}\n);\nout center tags ${limit};`;
 }
@@ -167,20 +167,43 @@ export function bboxFromNominatim(found: unknown): [number, number, number, numb
 }
 
 export const BUSY_MESSAGE = "Os servidores do OpenStreetMap estão ocupados agora. Tente de novo em alguns minutos.";
+export const SLOW_MESSAGE =
+  "O OpenStreetMap demorou demais para responder. Em cidades grandes, escolha um bairro ou menos ramos.";
+
+/**
+ * Tempo máximo, somando todos os servidores, que o Finding espera o Overpass.
+ * A função na Vercel morre aos 60s; o resto do tempo fica para gravar os leads.
+ */
+export const OVERPASS_BUDGET_MS = 40_000;
 
 /** Manda a consulta ao Overpass, tentando cada servidor até um responder. */
 export async function fetchOverpass(
   query: string,
-  opts: { fetchImpl?: typeof fetch; headers?: Record<string, string>; log?: (msg: string) => void } = {},
+  opts: {
+    fetchImpl?: typeof fetch;
+    headers?: Record<string, string>;
+    log?: (msg: string) => void;
+    budgetMs?: number;
+    now?: () => number;
+  } = {},
 ): Promise<unknown[]> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const log = opts.log ?? (() => {});
+  const now = opts.now ?? Date.now;
+  const deadline = now() + (opts.budgetMs ?? OVERPASS_BUDGET_MS);
+  let outOfTime = false;
   for (const endpoint of OVERPASS_ENDPOINTS) {
+    const left = deadline - now();
+    if (left < 1_000) {
+      outOfTime = true;
+      break;
+    }
     try {
       const res = await fetchImpl(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded", ...opts.headers },
         body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(left),
       });
       if (res.ok) {
         const data = (await res.json()) as { elements?: unknown[] };
@@ -188,10 +211,12 @@ export async function fetchOverpass(
       }
       log(`[overpass] ${new URL(endpoint).host} respondeu ${res.status}`);
     } catch (e) {
-      log(`[overpass] ${new URL(endpoint).host} falhou: ${(e as Error).message}`);
+      const err = e as Error;
+      if (err.name === "TimeoutError") outOfTime = true;
+      log(`[overpass] ${new URL(endpoint).host} falhou: ${err.message}`);
     }
   }
-  throw new Error(BUSY_MESSAGE);
+  throw new Error(outOfTime ? SLOW_MESSAGE : BUSY_MESSAGE);
 }
 
 function isElement(v: unknown): v is OsmElement {

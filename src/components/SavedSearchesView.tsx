@@ -46,7 +46,12 @@ export function SavedSearchesView({ searches }: { searches: SavedSearch[] }) {
     const body = await res.json().catch(() => ({}));
     setRunning(null);
     if (!res.ok) {
-      setRunMsg({ id, text: body.error ?? "Não deu para buscar agora.", bad: true });
+      const text =
+        body.error ??
+        (res.status === 504
+          ? "A busca demorou demais e foi cortada. Em cidades grandes, tente um bairro ou menos ramos."
+          : `Não deu para buscar agora (erro ${res.status}).`);
+      setRunMsg({ id, text, bad: true });
     } else {
       const parts = [
         body.created === 1 ? "1 lead novo" : `${body.created ?? 0} leads novos`,

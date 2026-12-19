@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOverpassQuery, mapOsmElement, OVERPASS_ENDPOINTS, parseOsmElements, searchOsm, segmentFilters } from "./osm";
+import { BUSY_MESSAGE, buildOverpassQuery, fetchOverpass, mapOsmElement, OVERPASS_ENDPOINTS, parseOsmElements, searchOsm, segmentFilters, SLOW_MESSAGE } from "./osm";
 
 const area = { country: "Brasil", state: "BA", city: "Salvador", neighborhood: "Itapuã" };
 
@@ -169,5 +169,24 @@ describe("áreas grandes", () => {
     const calls: { url: string }[] = [];
     await searchOsm(["padaria"], { country: "Brasil", state: "BA" }, { fetchImpl: fakeFetch(calls) });
     expect(new URL(calls[0].url).searchParams.get("q")).toBe("Bahia, Brasil");
+  });
+});
+
+describe("fetchOverpass com limite de tempo", () => {
+  it("para de tentar servidores quando o tempo acaba e avisa que demorou", async () => {
+    let t = 0;
+    let calls = 0;
+    const slow = (async () => {
+      calls++;
+      t += 30_000;
+      throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    }) as unknown as typeof fetch;
+    await expect(fetchOverpass("q", { fetchImpl: slow, budgetMs: 40_000, now: () => t })).rejects.toThrow(SLOW_MESSAGE);
+    expect(calls).toBe(2);
+  });
+
+  it("servidor ocupado continua dando a mensagem de ocupado", async () => {
+    const busy = (async () => new Response("", { status: 429 })) as unknown as typeof fetch;
+    await expect(fetchOverpass("q", { fetchImpl: busy })).rejects.toThrow(BUSY_MESSAGE);
   });
 });
